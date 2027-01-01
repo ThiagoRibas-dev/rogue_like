@@ -394,6 +394,11 @@ export function projectDnD35ActorSemanticTags(
         for (const gTag of detail.grantedTags ?? []) {
           tags.add(gTag);
         }
+        if (dndData.alignment && detail.grantedTagsByAlignment?.[dndData.alignment]) {
+          for (const gTag of detail.grantedTagsByAlignment[dndData.alignment] ?? []) {
+            tags.add(gTag);
+          }
+        }
       }
       if (!matchingDetailFound || anyDetailActivated) {
         tags.add(`${DND35E_TAG_PREFIX.Feature}${featId}`);

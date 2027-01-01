@@ -727,7 +727,10 @@ export function onActorInvariantStateChangedHandler(
       nextSuppressed,
       nextData.feats ?? [],
       sysContent.feats,
-      getActorTotalHitDice(nextData)
+      getActorTotalHitDice(nextData),
+      nextData.classFeatureSelections ?? [],
+      nextData.classFeatureChoiceValues,
+      nextData.alignment
     );
     const hdGrants = syncFeatHdTieredGrantsAndModifiers(nextData, sysContent);
     nextData = {

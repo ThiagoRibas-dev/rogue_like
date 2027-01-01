@@ -1,0 +1,110 @@
+{
+  "necrocarnum_touch": {
+    "id": "necrocarnum_touch",
+    "name": "Necrocarnum Touch",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["hands", "arms"],
+    "alignmentDescriptors": ["evil"],
+    "description": "Dark necrocarnum coils around your fingertips, granting a touch attack dealing 1d6 negative energy damage (+1d6 per invested essentia) and +2 competence on Sleight of Hand checks. Bound to Hands, empowers melee attacks with profane damage; bound to Arms, inflicts fatigue on touch (Magic of Incarnum p. 80).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_necrocarnum_touch",
+      "name": "Necrocarnum Touch",
+      "category": "su",
+      "description": "+2 competence bonus on Sleight of Hand checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "necrocarnum_touch_sleight",
+          "target": "skill:sleight_of_hand",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_touch",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "necrocarnum_touch_strike",
+        "name": "Necrocarnum Touch",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Deliver a melee touch attack channeling necrocarnum for 1d6 negative energy damage.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "necrocarnum_touch_neg_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "negative"
+          }
+        ]
+      },
+      {
+        "abilityId": "necrocarnum_withering_touch",
+        "name": "Necrocarnum Withering Touch",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 minute",
+        "saveType": "fort",
+        "saveEffect": "partial",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "arms",
+        "description": "Channel necrocarnum to deal 1d6 negative energy damage and fatigue the target (Fortitude negates fatigue).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "necrocarnum_wither_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "negative"
+          },
+          {
+            "type": "condition",
+            "unitId": "necrocarnum_wither_fatigue",
+            "targetRole": "primary_target",
+            "conditionId": "fatigued",
+            "duration": "1 minute"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "hands": {
+        "description": "Unarmed and melee strikes deal +2 profane damage (+2 per invested essentia) and count as armed (Magic of Incarnum p. 80).",
+        "grantedTags": ["trait:unarmed_strike_armed"],
+        "modifiers": [
+          {
+            "id": "necrocarnum_touch_hands_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "necrocarnum_touch",
+              "multiplier": 2,
+              "flatOffset": 2
+            },
+            "type": "profane"
+          }
+        ]
+      },
+      "arms": {
+        "description": "Unlocks Necrocarnum Withering Touch, inflicting fatigue on failed Fortitude saves."
+      }
+    }
+  }
+}

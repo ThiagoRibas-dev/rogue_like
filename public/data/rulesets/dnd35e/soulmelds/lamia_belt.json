@@ -1,0 +1,142 @@
+{
+  "lamia_belt": {
+    "id": "lamia_belt",
+    "name": "Lamia Belt",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "waist"],
+    "alignmentDescriptors": [],
+    "description": "A gleaming bronze and fur belt of incarnum wraps your waist, granting a +4 competence bonus on Bluff and Hide checks (+2 per invested essentia). Bound to Waist, grants +10 ft land speed and Tumble bonuses; bound to Totem, grants two 1d4 claw natural attacks and a wisdom-sapping touch (Magic of Incarnum p. 75).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_lamia_belt",
+      "name": "Lamia Belt",
+      "category": "su",
+      "description": "+4 competence bonus on Bluff and Hide checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "lamia_belt_bluff",
+          "target": "skill:bluff",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "lamia_belt",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "competence"
+        },
+        {
+          "id": "lamia_belt_hide",
+          "target": "skill:hide",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "lamia_belt",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "lamia_wisdom_touch",
+        "name": "Lamia Wisdom-Sapping Touch",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "totem",
+        "description": "Touch an adjacent foe to drain their clarity, dealing 1d4 Wisdom damage (Will negates).",
+        "spellEffectUnits": [
+          {
+            "type": "ability_harm",
+            "unitId": "lamia_wis_dmg",
+            "targetRole": "primary_target",
+            "ability": "wis",
+            "harmKind": "damage",
+            "dice": "1d4",
+            "minimumScore": 1
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "waist": {
+        "description": "Grants a +10 ft enhancement bonus to land speed and +4 competence on Tumble checks (Magic of Incarnum p. 75).",
+        "modifiers": [
+          {
+            "id": "lamia_waist_speed",
+            "target": "speed:land",
+            "value": 10,
+            "type": "enhancement"
+          },
+          {
+            "id": "lamia_waist_tumble",
+            "target": "skill:tumble",
+            "value": 4,
+            "type": "competence"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants two 1d4 secondary claw natural attacks (+1 enhancement per invested essentia) and unlocks Wisdom-Sapping Touch.",
+        "grantedNaturalWeapons": [
+          {
+            "id": "lamia_claw",
+            "name": "Lamia Claw",
+            "naturalType": "claw",
+            "count": 2,
+            "isPrimary": false,
+            "damageDice": "1d4",
+            "damageType": "slashing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "lamia_hand"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "lamia_claw_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "lamia_belt",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:lamia_claw"]
+            }
+          },
+          {
+            "id": "lamia_claw_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "lamia_belt",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:lamia_claw"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "brass_mane": {
+    "id": "brass_mane",
+    "name": "Brass Mane",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "throat"],
+    "alignmentDescriptors": [],
+    "description": "A gleaming brass-colored mane of incarnum surrounds your head, granting a +2 competence bonus on Intimidate checks (+2 per invested essentia). Bound to Throat or Totem, unlocks a thunderous dragonne-like roar that shakes or fatigues nearby enemies (Magic of Incarnum p. 61).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_brass_mane",
+      "name": "Brass Mane",
+      "category": "su",
+      "description": "+2 competence bonus on Intimidate checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "brass_mane_intimidate",
+          "target": "skill:intimidate",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "brass_mane",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "brass_mane_roar_fatigue",
+        "name": "Brass Mane Exhausting Roar",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 30,
+        "duration": "3 rounds",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "totem",
+        "description": "Unleash a concussive roar within 30 ft; enemies that fail a Fortitude save become fatigued.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "brass_mane_fatigue_unit",
+            "targetRole": "area_occupant",
+            "conditionId": "fatigued",
+            "duration": "3 rounds"
+          }
+        ]
+      },
+      {
+        "abilityId": "brass_mane_roar_fear",
+        "name": "Brass Mane Frightful Roar",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 30,
+        "duration": "3 rounds",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "throat",
+        "description": "Unleash a terrifying roar within 30 ft; enemies that fail a Will save become shaken.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "brass_mane_shaken_unit",
+            "targetRole": "area_occupant",
+            "conditionId": "shaken",
+            "duration": "3 rounds"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Unlocks Exhausting Roar (30-ft burst, Fortitude negates fatigue) and grants +1 natural armor to AC.",
+        "modifiers": [
+          {
+            "id": "brass_mane_totem_ac",
+            "target": "ac",
+            "value": 1,
+            "type": "natural_armor"
+          }
+        ]
+      },
+      "throat": {
+        "description": "Unlocks Frightful Roar (30-ft burst, Will negates shaken) and grants +2 Will saves against fear.",
+        "modifiers": [
+          {
+            "id": "brass_mane_throat_will",
+            "target": "save_will",
+            "value": 2,
+            "type": "morale",
+            "condition": {
+              "effectTagsAny": ["fear", "descriptor:fear"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

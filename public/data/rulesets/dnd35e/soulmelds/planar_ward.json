@@ -1,0 +1,68 @@
+{
+  "planar_ward": {
+    "id": "planar_ward",
+    "name": "Planar Ward",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["throat"],
+    "alignmentDescriptors": [],
+    "description": "Protects your mind from mental control and possession, granting a +1 insight bonus on saving throws against outsiders per invested essentia. Bound to the Throat chakra, can banish extraplanar creatures back to their home planes (Magic of Incarnum p. 83).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_planar_ward",
+      "name": "Planar Ward",
+      "category": "su",
+      "description": "Mind shielding against mental control and +1 insight on saves vs outsiders per invested essentia.",
+      "grantedTags": ["trait:mind_shielding"],
+      "modifiers": [
+        {
+          "id": "planar_ward_vs_outsider_saves",
+          "target": "saves",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "planar_ward",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "targetTagsAny": ["type:outsider"]
+          }
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "planar_ward_banish",
+        "name": "Planar Ward Banishment",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "throat",
+        "description": "Touch an extraplanar creature to force a Will save or banish it back to its home plane (Throat bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "planar_ward_banish_unit",
+            "type": "save_or_die",
+            "targetRole": "primary_target",
+            "onFailOutcome": "banished",
+            "condition": {
+              "targetTagsAny": ["type:outsider"]
+            }
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "throat": {
+        "description": "Unlocks Planar Ward Banishment to expel extraplanar creatures."
+      }
+    }
+  }
+}

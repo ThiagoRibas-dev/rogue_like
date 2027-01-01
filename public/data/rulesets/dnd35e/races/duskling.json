@@ -1,0 +1,89 @@
+{
+  "duskling": {
+    "id": "duskling",
+    "name": "Duskling",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "fey",
+      "incarnum"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": 0,
+      "dex": 0,
+      "con": 2,
+      "int": -2,
+      "wis": 0,
+      "cha": 0
+    },
+    "lowLightVision": true,
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "totemist",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacles": [
+      {
+        "receptacleId": "race:duskling_speed",
+        "label": "Duskling Speed (+5 ft/essentia)",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [
+          {
+            "id": "duskling_speed_boost",
+            "target": "land_speed",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "race:duskling_speed",
+              "multiplier": 5,
+              "flatOffset": 0
+            },
+            "type": "untyped"
+          }
+        ],
+        "perPointTags": []
+      }
+    ],
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "duskling_speed_trait",
+        "name": "Duskling Speed",
+        "category": "su",
+        "usageMode": "passive",
+        "description": "Gain the fey and incarnum subtypes, +1 essentia pool, and invest essentia into natural speed for +5 ft land speed per point invested (Magic of Incarnum p. 11).",
+        "grantedTags": [
+          "subtype:fey",
+          "subtype:incarnum"
+        ],
+        "modifiers": [],
+        "ruleOverrides": []
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "sylvan"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

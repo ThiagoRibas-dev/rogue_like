@@ -140,6 +140,9 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'fiendbinder',
       'forestreeve',
       'fortunesfriend',
+      'incandescent_champion',
+      'incarnum_blade',
+      'ironsoul_forgemaster',
       'jade_phoenix_mage',
       'jobber',
       'knight_of_the_raven',
@@ -150,21 +153,28 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
       'master_of_nine',
       'master_of_shadow',
       'mystic_theurge',
+      'necrocarnate',
       'noctumancer',
       'ordained_champion',
       'orderofthebowinitiate',
       'righteous_cohort_of_kiri_jolith',
       'ronin',
       'ruby_knight_vindicator',
+      'sapphire_hierarch',
       'scion_of_dantalion',
       'shadow_sun_ninja',
       'shadowblade',
       'shadowdancer',
       'shadowsmith',
       'skullclanhunter',
+      'soulcaster',
+      'spinemeld_warrior',
       'tenebrous_apostate',
+      'totem_rager',
+      'umbral_disciple',
       'urbansavant',
       'witch_slayer',
+      'witchborn_binder',
       'wonderworker'
     ]);
 
@@ -683,7 +693,7 @@ describe('Phase 23: D&D 3.5e Core 11 Classes, 5 NPC Classes, Prestige Classes, A
 
     // 1. 67 Playable Races (14 base/monster + 3 playable dragons + 47 UA variant races + lizardfolk, troglodyte & janni) tagged with isPlayableRace === true, while monstrous races default to false
     const playableRaces = Object.values(sys.races).filter((r) => r.isPlayableRace);
-    expect(playableRaces.length).toBe(67);
+    expect(playableRaces.length).toBe(71);
     expect(sys.races['human']?.isPlayableRace).toBe(true);
     expect(sys.races['dwarf']?.isPlayableRace).toBe(true);
     expect(sys.races['tiefling']?.isPlayableRace).toBe(true);

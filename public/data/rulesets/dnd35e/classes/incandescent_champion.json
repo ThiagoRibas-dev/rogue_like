@@ -1,0 +1,455 @@
+{
+  "incandescent_champion": {
+    "id": "incandescent_champion",
+    "name": "Incandescent Champion",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "allowedAlignments": [
+      "LG",
+      "NG",
+      "CG"
+    ],
+    "classSkills": [
+      "climb",
+      "concentration",
+      "craft",
+      "diplomacy",
+      "intimidate",
+      "jump",
+      "knowledge_planes",
+      "profession",
+      "ride",
+      "sense_motive",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "NG",
+            "CG"
+          ]
+        },
+        {
+          "type": "min_bab",
+          "minBab": 5
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_feat_count",
+              "featCategory": "incarnum",
+              "minCount": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "incarnate",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "soulborn",
+              "minLevel": 6
+            }
+          ]
+        }
+      ]
+    },
+    "essentiaPoolBonus": 2,
+    "essentiaReceptacles": [
+      {
+        "receptacleId": "class:incandescent_strike",
+        "label": "Incandescent Strike (+Dmg)",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [
+          {
+            "id": "ic_strike_per_point_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:incandescent_strike",
+              "multiplier": 3,
+              "flatOffset": 0
+            },
+            "type": "sacred"
+          }
+        ],
+        "perPointTags": []
+      },
+      {
+        "receptacleId": "class:fast_healing",
+        "label": "Incarnum Fast Healing",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [],
+        "perPointTags": [
+          "feature:fast_healing"
+        ]
+      }
+    ],
+    "featureDetails": {
+      "ic_incandescent_strike": {
+        "id": "ic_incandescent_strike",
+        "name": "Incandescent Strike (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Channel radiant soul energy into melee strikes, adding sacred light damage equal to 1d6 per invested essentia (Magic of Incarnum p. 108).",
+        "grantedTags": [
+          "feature:incandescent_strike"
+        ],
+        "resourcePool": {
+          "poolId": "incandescent_strike",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "incandescent_strike_active",
+            "durationRounds": 1,
+            "modifiers": [
+              {
+                "id": "ic_strike_atk",
+                "target": "attack",
+                "value": 1,
+                "type": "sacred"
+              },
+              {
+                "id": "ic_strike_dmg",
+                "target": "strike_damage",
+                "value": 4,
+                "type": "sacred"
+              }
+            ],
+            "grantedTags": [
+              "bypass:good"
+            ]
+          }
+        }
+      },
+      "ic_unbearable_countenance": {
+        "id": "ic_unbearable_countenance",
+        "name": "Unbearable Countenance (Su)",
+        "category": "su",
+        "description": "Radiate an intimidating halo of soul-fire granting a bonus on Intimidate checks and saves against fear (Magic of Incarnum p. 108).",
+        "modifiers": [
+          {
+            "id": "ic_countenance_intim",
+            "target": "skill:intimidate",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "incandescent_champion",
+              "multiplier": 1
+            },
+            "type": "circumstance"
+          }
+        ],
+        "grantedTags": [
+          "feature:unbearable_countenance"
+        ]
+      },
+      "ic_fast_healing": {
+        "id": "ic_fast_healing",
+        "name": "Fast Healing (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Invest essentia to gain fast healing up to half your Incandescent Champion level (Magic of Incarnum p. 109).",
+        "grantedTags": [
+          "feature:fast_healing"
+        ],
+        "resourcePool": {
+          "poolId": "incandescent_fast_healing",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "self_heal",
+            "healFormula": "class_level"
+          }
+        }
+      },
+      "ic_incandescent_aura": {
+        "id": "ic_incandescent_aura",
+        "name": "Incandescent Aura (Su)",
+        "category": "su",
+        "description": "Project a 10-ft aura of dazzling radiance that hampers adjacent foes (-2 attack) and illuminates darkness (Magic of Incarnum p. 109).",
+        "passiveAura": {
+          "auraId": "ic_incandescent_aura",
+          "radiusFt": 10,
+          "includeSelf": false,
+          "recipientScope": "enemies",
+          "modifiers": [
+            {
+              "id": "ic_aura_dazzle_atk",
+              "target": "attack",
+              "value": -2,
+              "type": "untyped"
+            }
+          ],
+          "grantedTags": []
+        },
+        "grantedTags": [
+          "light:bright",
+          "feature:incandescent_aura"
+        ]
+      },
+      "ic_incarnum_overload": {
+        "id": "ic_incarnum_overload",
+        "name": "Incarnum Overload (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Once per day at 4th level (2/day at 7th), boost essentia capacity by Charisma modifier (min +1) for rounds equal to Cha mod (Magic of Incarnum p. 109).",
+        "resourcePool": {
+          "poolId": "incarnum_overload",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "4": 1,
+            "5": 1,
+            "6": 1,
+            "7": 2,
+            "8": 2,
+            "9": 2,
+            "10": 2
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "incarnum_overload_active",
+            "durationRounds": 3,
+            "abilityDurationStat": "cha",
+            "minDurationRounds": 1,
+            "modifiers": [
+              {
+                "id": "ic_overload_capacity",
+                "target": "essentia_capacity",
+                "value": 0,
+                "valueFormula": {
+                  "kind": "ability_modifier",
+                  "ability": "cha",
+                  "minZero": true
+                },
+                "type": "untyped"
+              }
+            ]
+          }
+        }
+      },
+      "ic_incandescent_ray": {
+        "id": "ic_incandescent_ray",
+        "name": "Incandescent Ray (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Fire a 60-ft ray of pure positive incarnum energy as a ranged touch attack (Magic of Incarnum p. 109).",
+        "resourcePool": {
+          "poolId": "incandescent_ray",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "ranged_touch_ray",
+            "rangeFt": 60,
+            "dicePerTwoHd": 1,
+            "maxDice": 10,
+            "dieSides": 6,
+            "damageType": "positive",
+            "targetTagsAll": []
+          }
+        }
+      },
+      "ic_healing_aura": {
+        "id": "ic_healing_aura",
+        "name": "Healing Aura (Su)",
+        "category": "su",
+        "description": "Allies within 10 ft gain a +2 sacred bonus on saving throws against disease and poison (Magic of Incarnum p. 110).",
+        "passiveAura": {
+          "auraId": "ic_healing_aura",
+          "radiusFt": 10,
+          "includeSelf": true,
+          "recipientScope": "allies",
+          "modifiers": [
+            {
+              "id": "ic_healing_aura_saves",
+              "target": "saves",
+              "value": 2,
+              "type": "sacred",
+              "condition": {
+                "effectTagsAny": [
+                  "disease",
+                  "poison"
+                ]
+              }
+            }
+          ],
+          "grantedTags": []
+        }
+      },
+      "ic_crown_chakra": {
+        "id": "ic_crown_chakra",
+        "name": "Crown Chakra Bind (Su)",
+        "category": "su",
+        "description": "Unlock the ability to bind soulmelds or incandescent radiance to the Crown chakra (Magic of Incarnum p. 110).",
+        "grantedTags": [
+          "chakra:crown",
+          "feature:ic_crown_chakra"
+        ]
+      },
+      "ic_incandescent_transcendence": {
+        "id": "ic_incandescent_transcendence",
+        "name": "Incandescent Transcendence (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day, assume a luminous incorporeal-like form gaining DR 10/evil and immunity to critical hits and polymorphing (Magic of Incarnum p. 110).",
+        "resourcePool": {
+          "poolId": "incandescent_transcendence",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "incandescent_transcendence_active",
+            "durationRounds": 10,
+            "modifiers": [
+              {
+                "id": "ic_transcendence_dr",
+                "target": "dr_amount",
+                "value": 10,
+                "type": "untyped"
+              },
+              {
+                "id": "ic_transcendence_ac",
+                "target": "ac",
+                "value": 4,
+                "type": "deflection"
+              }
+            ],
+            "grantedTags": [
+              "immune:critical_hits",
+              "immune:polymorph",
+              "trait:incorporeal"
+            ]
+          }
+        }
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "ic_incandescent_strike",
+          "ic_unbearable_countenance"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "features": [
+          "ic_fast_healing"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "features": [
+          "ic_incandescent_aura"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "ic_incarnum_overload"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "ic_incandescent_ray"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "features": [
+          "ic_healing_aura"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "features": [
+          "ic_incarnum_overload"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "features": [
+          "ic_crown_chakra"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "features": []
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "features": [
+          "ic_incandescent_transcendence"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "necrocarnum_mantle": {
+    "id": "necrocarnum_mantle",
+    "name": "Necrocarnum Mantle",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["shoulders"],
+    "alignmentDescriptors": ["evil"],
+    "description": "A ragged shroud of dark blue necrocarnum drapes across your shoulders, granting immunity to disease and a +2 profane bonus on saving throws against poison (+1 per invested essentia). Bound to Shoulders, grants immunity to poison (Magic of Incarnum p. 79).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_necrocarnum_mantle",
+      "name": "Necrocarnum Mantle",
+      "category": "su",
+      "description": "Immunity to disease and +2 profane bonus on Fortitude saves (+1 per invested essentia).",
+      "immunities": ["disease"],
+      "grantedTags": ["immune:disease"],
+      "modifiers": [
+        {
+          "id": "necrocarnum_mantle_fort",
+          "target": "save_fort",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_mantle",
+            "multiplier": 1,
+            "flatOffset": 2
+          },
+          "type": "profane"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "shoulders": {
+        "description": "Grants immunity to poison and a +2 profane bonus on saving throws against death effects (Magic of Incarnum p. 79).",
+        "immunities": ["poison"],
+        "grantedTags": ["immune:poison"],
+        "modifiers": [
+          {
+            "id": "necrocarnum_mantle_shoulders_saves",
+            "target": "saves",
+            "value": 2,
+            "type": "profane",
+            "condition": {
+              "effectTagsAny": ["death", "descriptor:death"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

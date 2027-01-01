@@ -1,0 +1,140 @@
+{
+  "worg_pelt": {
+    "id": "worg_pelt",
+    "name": "Worg Pelt",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "feet", "hands"],
+    "alignmentDescriptors": [],
+    "description": "A bristling gray-black wolf pelt of incarnum drapes over your shoulders, granting a +2 competence bonus on Hide and Move Silently checks (+2 per invested essentia). Bound to Feet, increases land speed; bound to Hands, grants trip prowess; bound to Totem, grants Scent and a secondary bite natural attack (Magic of Incarnum p. 94).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_worg_pelt",
+      "name": "Worg Pelt",
+      "category": "su",
+      "description": "+2 competence bonus on Hide and Move Silently checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "worg_pelt_hide",
+          "target": "skill:hide",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "worg_pelt",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        },
+        {
+          "id": "worg_pelt_move_silently",
+          "target": "skill:move_silently",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "worg_pelt",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "feet": {
+        "description": "Grants a +10 ft enhancement bonus to land speed (+5 ft per invested essentia) (Magic of Incarnum p. 94).",
+        "modifiers": [
+          {
+            "id": "worg_pelt_feet_speed",
+            "target": "speed:land",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "worg_pelt",
+              "multiplier": 5,
+              "flatOffset": 10
+            },
+            "type": "enhancement"
+          }
+        ]
+      },
+      "hands": {
+        "description": "Allows trip attempts without provoking attacks of opportunity and grants a follow-up melee attack on successful trips.",
+        "ruleOverrides": [
+          {
+            "id": "worg_pelt_trip_no_aoo",
+            "ruleKey": "trip_no_aoo",
+            "value": true,
+            "priority": 10
+          },
+          {
+            "id": "worg_pelt_trip_followup",
+            "ruleKey": "trip_followup_melee_attack",
+            "value": true,
+            "priority": 10
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants Scent (30 ft) and a 1d6 secondary bite natural attack (+1 enhancement on attack and damage rolls per invested essentia).",
+        "grantedTags": ["trait:scent"],
+        "grantedNaturalWeapons": [
+          {
+            "id": "worg_bite",
+            "name": "Worg Bite",
+            "naturalType": "bite",
+            "count": 1,
+            "isPrimary": false,
+            "damageDice": "1d6",
+            "damageType": "piercing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "worg_jaws"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "worg_pelt_totem_scent",
+            "target": "sense_range:scent",
+            "value": 30,
+            "type": "untyped"
+          },
+          {
+            "id": "worg_bite_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "worg_pelt",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:worg_bite"]
+            }
+          },
+          {
+            "id": "worg_bite_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "worg_pelt",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:worg_bite"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

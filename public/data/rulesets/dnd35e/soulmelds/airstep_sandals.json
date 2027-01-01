@@ -1,0 +1,45 @@
+{
+  "airstep_sandals": {
+    "id": "airstep_sandals",
+    "name": "Airstep Sandals",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["feet"],
+    "alignmentDescriptors": [],
+    "description": "Grants a fly speed of 10 ft (+10 ft per invested essentia) with good maneuverability, ending on solid ground each round until bound to the Feet chakra (Magic of Incarnum p. 57).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_airstep_sandals",
+      "name": "Airstep Sandals",
+      "category": "su",
+      "description": "Fly speed 10 ft (+10 ft per invested essentia).",
+      "modifiers": [
+        {
+          "id": "airstep_sandals_fly",
+          "target": "speed:fly",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "airstep_sandals",
+            "multiplier": 10,
+            "flatOffset": 10
+          },
+          "type": "untyped"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "feet": {
+        "description": "Allows continuous flight and hovering without needing to land on solid ground at the end of your turn.",
+        "grantedTags": ["trait:walk_on_air"],
+        "ruleOverrides": [
+          {
+            "id": "airstep_sandals_hover",
+            "ruleKey": "fly_hover_in_place",
+            "value": true
+          }
+        ]
+      }
+    }
+  }
+}

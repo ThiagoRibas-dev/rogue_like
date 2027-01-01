@@ -1,0 +1,129 @@
+{
+  "dread_carapace": {
+    "id": "dread_carapace",
+    "name": "Dread Carapace",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "arms", "heart"],
+    "alignmentDescriptors": [],
+    "description": "Black spiky chitin of incarnum encases your body, granting +1 natural armor (+1 per invested essentia) and +2 competence on Intimidate checks. Bound to Arms, bolsters melee damage; bound to Heart, grants immunity to fear and damage reduction; bound to Totem, grants a devastating bite attack (Magic of Incarnum p. 64).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_dread_carapace",
+      "name": "Dread Carapace",
+      "category": "su",
+      "description": "+1 natural armor (+1 per invested essentia) and +2 competence on Intimidate.",
+      "modifiers": [
+        {
+          "id": "dread_carapace_na",
+          "target": "ac",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "dread_carapace",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "natural_armor"
+        },
+        {
+          "id": "dread_carapace_intimidate",
+          "target": "skill:intimidate",
+          "value": 2,
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "arms": {
+        "description": "Increases melee damage by +2 per invested essentia (Magic of Incarnum p. 64).",
+        "modifiers": [
+          {
+            "id": "dread_carapace_arms_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "dread_carapace",
+              "multiplier": 2,
+              "flatOffset": 0
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "heart": {
+        "description": "Grants immunity to fear and damage reduction scaling with invested essentia.",
+        "immunities": ["fear"],
+        "grantedTags": ["immune:fear"],
+        "modifiers": [
+          {
+            "id": "dread_carapace_heart_dr",
+            "target": "dr_amount",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "dread_carapace",
+              "multiplier": 2,
+              "flatOffset": 2
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants a 1d8 secondary bite natural attack gaining +1 enhancement on attack and damage rolls per invested essentia.",
+        "grantedNaturalWeapons": [
+          {
+            "id": "dread_carapace_bite",
+            "name": "Dread Carapace Bite",
+            "naturalType": "bite",
+            "count": 1,
+            "isPrimary": false,
+            "damageDice": "1d8",
+            "damageType": "piercing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "dread_carapace_jaws"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "dread_carapace_bite_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "dread_carapace",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:dread_carapace_bite"]
+            }
+          },
+          {
+            "id": "dread_carapace_bite_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "dread_carapace",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:dread_carapace_bite"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

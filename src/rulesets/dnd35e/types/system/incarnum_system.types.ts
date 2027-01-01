@@ -8,6 +8,7 @@ import {
   DnD35RendProfileSchema,
   DnD35RuleOverrideEntrySchema
 } from './effect_system.types.ts';
+import { DnD35SpellEffectUnitSchema } from './spell_system.types.ts';
 
 /** Canonical Magic of Incarnum chakra bind identifiers (`Totem` is Totemist-specific and non-slot-blocking). */
 export const DnD35ChakraIdSchema = z.enum([
@@ -50,6 +51,28 @@ export const DnD35SoulmeldChakraBindEffectSchema = z.object({
 });
 export type DnD35SoulmeldChakraBindEffect = z.infer<typeof DnD35SoulmeldChakraBindEffectSchema>;
 
+/** Declarative active ability granted by a shaped or chakra-bound soulmeld (`capability_effect_bridge.ts`). */
+export const DnD35SoulmeldGrantedAbilitySchema = z.object({
+  abilityId: z.string().min(1),
+  name: z.string().min(1),
+  abilityType: z.enum(['su', 'sp', 'ex']).default('su'),
+  actionCost: z.enum(['standard', 'move', 'full_round', 'swift', 'immediate', 'free', 'none']).default('standard'),
+  rangeFt: z.number().int().nonnegative().default(0),
+  targetScope: z
+    .enum(['self', 'ally', 'enemy', 'single_creature', 'area_allies', 'area_enemies', 'area_all'])
+    .default('self'),
+  areaRadiusFt: z.number().int().positive().optional(),
+  duration: z.string().default('instantaneous'),
+  saveType: z.enum(['none', 'fort', 'ref', 'will']).default('none'),
+  saveEffect: z.enum(['none', 'negates', 'half', 'partial']).default('none'),
+  allowsSpellResistance: z.boolean().default(false),
+  requiresBoundChakra: DnD35ChakraIdSchema.optional(),
+  description: z.string().default(''),
+  spellEffectUnits: z.array(DnD35SpellEffectUnitSchema).default([]),
+  effectBundle: DnD35EffectBundleSchema.optional()
+});
+export type DnD35SoulmeldGrantedAbility = z.infer<typeof DnD35SoulmeldGrantedAbilitySchema>;
+
 /** Zod schema for a declarative Magic of Incarnum Soulmeld definition (`soulmelds/<id>.json`). */
 export const DnD35SoulmeldDefinitionSchema = z.object({
   id: z.string(),
@@ -68,6 +91,7 @@ export const DnD35SoulmeldDefinitionSchema = z.object({
       teleportProfile: DnD35SoulmeldTeleportProfileSchema
     })
     .optional(),
+  grantedAbilities: z.array(DnD35SoulmeldGrantedAbilitySchema).default([]),
   boundEffectsByChakra: z.record(DnD35ChakraIdSchema, DnD35SoulmeldChakraBindEffectSchema).default({})
 });
 export type DnD35SoulmeldDefinition = z.infer<typeof DnD35SoulmeldDefinitionSchema>;

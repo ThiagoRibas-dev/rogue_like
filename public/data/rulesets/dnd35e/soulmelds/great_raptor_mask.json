@@ -1,0 +1,98 @@
+{
+  "great_raptor_mask": {
+    "id": "great_raptor_mask",
+    "name": "Great Raptor Mask",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "brow"],
+    "alignmentDescriptors": [],
+    "description": "Incarnum forms a hooked beak and feathered visor across your upper face, granting low-light vision and a +2 competence bonus on Spot checks (+2 per invested essentia). Bound to Brow, grants Evasion; bound to Totem, grants two talon natural attacks (Magic of Incarnum p. 68).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_great_raptor_mask",
+      "name": "Great Raptor Mask",
+      "category": "su",
+      "description": "Low-light vision and +2 competence bonus on Spot checks (+2 per invested essentia).",
+      "grantedTags": ["trait:low_light_vision"],
+      "modifiers": [
+        {
+          "id": "great_raptor_spot",
+          "target": "skill:spot",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "great_raptor_mask",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "brow": {
+        "description": "Grants Evasion and +2 competence bonus on Reflex saves (Magic of Incarnum p. 68).",
+        "grantedTags": ["feature:evasion"],
+        "modifiers": [
+          {
+            "id": "great_raptor_brow_ref",
+            "target": "save_ref",
+            "value": 2,
+            "type": "competence"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants two 1d4 secondary talon natural attacks (+1 enhancement on attack and damage rolls per invested essentia).",
+        "grantedNaturalWeapons": [
+          {
+            "id": "great_raptor_talon",
+            "name": "Great Raptor Talon",
+            "naturalType": "talon",
+            "count": 2,
+            "isPrimary": false,
+            "damageDice": "1d4",
+            "damageType": "slashing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "great_raptor_talon"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "great_raptor_talon_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "great_raptor_mask",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:great_raptor_talon"]
+            }
+          },
+          {
+            "id": "great_raptor_talon_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "great_raptor_mask",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:great_raptor_talon"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

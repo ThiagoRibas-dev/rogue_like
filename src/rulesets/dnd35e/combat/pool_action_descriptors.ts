@@ -182,6 +182,7 @@ export const POOL_ACTION_DESCRIPTORS: { readonly [K in PoolActionKind]: PoolActi
   proximity_sense_sweep: makeDefaultDescriptor('proximity_sense_sweep'),
   modify_taint: makeDefaultDescriptor('modify_taint'),
   essentia_capacity_override: makeDefaultDescriptor('essentia_capacity_override'),
+  rebind_chakra_soulmeld: makeDefaultDescriptor('rebind_chakra_soulmeld'),
   manifest_weapon_action: makeDefaultDescriptor('manifest_weapon_action'),
   reshape_soulmeld: makeDefaultDescriptor('reshape_soulmeld'),
   perform_ritual: makeDefaultDescriptor('perform_ritual'),

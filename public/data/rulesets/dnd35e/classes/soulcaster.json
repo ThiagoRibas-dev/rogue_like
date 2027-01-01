@@ -1,0 +1,383 @@
+{
+  "soulcaster": {
+    "id": "soulcaster",
+    "name": "Soulcaster",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 4,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "decipher_script",
+      "knowledge_arcana",
+      "knowledge_planes",
+      "profession",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_arcana",
+          "minRanks": 6
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "spellcraft",
+          "minRanks": 6
+        },
+        {
+          "type": "min_spell_level",
+          "tradition": "arcane",
+          "minSpellLevel": 2
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_class_level",
+              "classId": "incarnate",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "soulborn",
+              "minLevel": 4
+            },
+            {
+              "type": "has_feat",
+              "featId": "shape_soulmeld"
+            }
+          ]
+        }
+      ]
+    },
+    "essentiaReceptacles": [
+      {
+        "receptacleId": "class:arcane_investment",
+        "label": "Arcane Investment (+CL)",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [
+          {
+            "id": "sc_arcane_inv_cl",
+            "target": "caster_level",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:arcane_investment",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "insight"
+          }
+        ],
+        "perPointTags": []
+      }
+    ],
+    "featureDetails": {
+      "sc_incarnum_advancement": {
+        "id": "sc_incarnum_advancement",
+        "name": "Meldshaping Advancement (Incarnum)",
+        "category": "caster_advancement",
+        "description": "Advances an existing meldshaping class at every Soulcaster level (10/10, Magic of Incarnum p. 130)."
+      },
+      "sc_arcane_advancement": {
+        "id": "sc_arcane_advancement",
+        "name": "Spellcasting Advancement (Arcane)",
+        "category": "caster_advancement",
+        "description": "Advances an existing arcane spellcasting class at every Soulcaster level (10/10, Magic of Incarnum p. 130)."
+      },
+      "sc_arcane_investment": {
+        "id": "sc_arcane_investment",
+        "name": "Arcane Investment (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Invest essentia into arcane spellcasting to gain an insight bonus on caster level checks and save DCs (Magic of Incarnum p. 131).",
+        "grantedTags": [
+          "feature:arcane_investment"
+        ],
+        "resourcePool": {
+          "poolId": "arcane_investment",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "arcane_investment_active",
+            "durationRounds": 1,
+            "modifiers": [
+              {
+                "id": "sc_arcane_inv_buff_cl",
+                "target": "caster_level",
+                "value": 1,
+                "type": "insight"
+              }
+            ]
+          }
+        }
+      },
+      "sc_magical_distillation": {
+        "id": "sc_magical_distillation",
+        "name": "Magical Distillation (Su)",
+        "category": "su",
+        "description": "Gain +2 insight bonus on Spellcraft checks and convert expended spell energy into temporary essentia (Magic of Incarnum p. 131).",
+        "modifiers": [
+          {
+            "id": "sc_distillation_spellcraft",
+            "target": "skill:spellcraft",
+            "value": 2,
+            "type": "insight"
+          }
+        ],
+        "grantedTags": [
+          "feature:magical_distillation"
+        ]
+      },
+      "sc_spell_enhancement": {
+        "id": "sc_spell_enhancement",
+        "name": "Spell Enhancement (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "3/day as a swift action, infuse an arcane spell with essentia to grant +2 insight bonus to effective caster level (Magic of Incarnum p. 132).",
+        "resourcePool": {
+          "poolId": "spell_enhancement",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "spell_enhancement_active",
+            "durationRounds": 1,
+            "modifiers": [
+              {
+                "id": "sc_spell_enh_cl",
+                "target": "caster_level",
+                "value": 2,
+                "type": "insight"
+              }
+            ]
+          }
+        }
+      },
+      "sc_incarnum_spellshaping": {
+        "id": "sc_incarnum_spellshaping",
+        "name": "Incarnum Spellshaping (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "2/day as a free action, pay metamagic slot costs with invested essentia on your next arcane spell (Magic of Incarnum p. 132).",
+        "resourcePool": {
+          "poolId": "incarnum_spellshaping",
+          "maxBase": 2,
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "incarnum_spellshaping_ready",
+            "durationRounds": 1,
+            "freeMetamagicNextSpell": {
+              "anyOwnedMetamagic": true,
+              "tradition": "arcane"
+            }
+          }
+        }
+      },
+      "sc_soul_empowerment": {
+        "id": "sc_soul_empowerment",
+        "name": "Soul Empowerment (Su)",
+        "category": "su",
+        "description": "Increase essentia capacity of your shaped soulmelds and arcane receptacles by +1 (Magic of Incarnum p. 133).",
+        "modifiers": [
+          {
+            "id": "sc_soul_empowerment_cap",
+            "target": "essentia_capacity",
+            "value": 1,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:soul_empowerment"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 2,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement",
+          "sc_arcane_investment"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement",
+          "sc_magical_distillation"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement",
+          "sc_spell_enhancement"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement",
+          "sc_incarnum_spellshaping"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 4,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 4,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 6,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 5,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 7,
+        "advancesSpellcasting": "arcane",
+        "advancesSubsystems": [
+          "incarnum",
+          "arcane"
+        ],
+        "features": [
+          "sc_incarnum_advancement",
+          "sc_arcane_advancement",
+          "sc_soul_empowerment"
+        ]
+      }
+    ]
+  }
+}

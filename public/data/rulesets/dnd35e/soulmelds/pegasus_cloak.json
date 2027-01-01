@@ -1,0 +1,70 @@
+{
+  "pegasus_cloak": {
+    "id": "pegasus_cloak",
+    "name": "Pegasus Cloak",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "shoulders"],
+    "alignmentDescriptors": [],
+    "description": "Feathered white wings of incarnum drape across your shoulders, granting Feather Fall and a +2 competence bonus on Jump checks (+2 per invested essentia). Bound to Shoulders, grants a fly speed; bound to Totem, enhances land speed and dodge AC (Magic of Incarnum p. 82).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_pegasus_cloak",
+      "name": "Pegasus Cloak",
+      "category": "su",
+      "description": "Feather Fall and +2 competence bonus on Jump checks (+2 per invested essentia).",
+      "grantedTags": ["trait:feather_fall"],
+      "modifiers": [
+        {
+          "id": "pegasus_cloak_jump",
+          "target": "skill:jump",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "pegasus_cloak",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "shoulders": {
+        "description": "Grants a fly speed of 10 ft (+10 ft per invested essentia) with average maneuverability (Magic of Incarnum p. 82).",
+        "modifiers": [
+          {
+            "id": "pegasus_cloak_shoulders_fly",
+            "target": "speed:fly",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "pegasus_cloak",
+              "multiplier": 10,
+              "flatOffset": 10
+            },
+            "type": "enhancement"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants +10 ft enhancement bonus to land speed and +2 dodge bonus to AC.",
+        "modifiers": [
+          {
+            "id": "pegasus_cloak_totem_land",
+            "target": "speed:land",
+            "value": 10,
+            "type": "enhancement"
+          },
+          {
+            "id": "pegasus_cloak_totem_dodge",
+            "target": "ac",
+            "value": 2,
+            "type": "dodge"
+          }
+        ]
+      }
+    }
+  }
+}

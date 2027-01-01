@@ -50,7 +50,10 @@ export function checkSaveBloat(
     return { error: null, saveSize: lastSaveSize };
   }
   try {
-    const serialized = JSON.stringify(state);
+    // Exclude static `campaign` ruleset catalogs so `checkSaveBloat` measures dynamic save state
+    // rather than growing sourcebook content registries (matching `save.ts`).
+    const { campaign: _staticCampaign, ...saveableState } = state;
+    const serialized = JSON.stringify(saveableState);
     const saveSize = serialized.length;
     if (saveSize > MAX_SAVE_SIZE_BYTES) {
       return {

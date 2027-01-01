@@ -1,0 +1,396 @@
+{
+  "umbral_disciple": {
+    "id": "umbral_disciple",
+    "name": "Umbral Disciple",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 6,
+    "grantsLiteracy": true,
+    "allowedAlignments": [
+      "LN",
+      "N",
+      "CN",
+      "LE",
+      "NE",
+      "CE"
+    ],
+    "classSkills": [
+      "balance",
+      "bluff",
+      "concentration",
+      "craft",
+      "disguise",
+      "escape_artist",
+      "hide",
+      "jump",
+      "knowledge_arcana",
+      "knowledge_planes",
+      "listen",
+      "move_silently",
+      "profession",
+      "sense_motive",
+      "sleight_of_hand",
+      "spot",
+      "swim",
+      "tumble"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LN",
+            "N",
+            "CN",
+            "LE",
+            "NE",
+            "CE"
+          ]
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "hide",
+          "minRanks": 8
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "move_silently",
+          "minRanks": 8
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "listen",
+          "minRanks": 4
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_feat_count",
+              "featCategory": "incarnum",
+              "minCount": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "incarnate",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "soulborn",
+              "minLevel": 6
+            }
+          ]
+        }
+      ]
+    },
+    "essentiaReceptacles": [
+      {
+        "receptacleId": "class:step_of_the_bodiless",
+        "label": "Step of the Bodiless (+Speed)",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [
+          {
+            "id": "ud_step_speed_per_pt",
+            "target": "speed:land",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:step_of_the_bodiless",
+              "multiplier": 10,
+              "flatOffset": 0
+            },
+            "type": "untyped"
+          }
+        ],
+        "perPointTags": []
+      },
+      {
+        "receptacleId": "class:embrace_of_shadow",
+        "label": "Embrace of Shadow (+Concealment)",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [
+          {
+            "id": "ud_embrace_conceal_per_pt",
+            "target": "magical_concealment",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:embrace_of_shadow",
+              "multiplier": 10,
+              "flatOffset": 0
+            },
+            "type": "untyped"
+          }
+        ],
+        "perPointTags": []
+      }
+    ],
+    "featureDetails": {
+      "ud_incarnum_advancement": {
+        "id": "ud_incarnum_advancement",
+        "name": "Meldshaping Advancement (Incarnum)",
+        "category": "caster_advancement",
+        "description": "Advances an existing meldshaping class (soulmelds, essentia, chakra binds, meldshaper level) at Umbral Disciple even levels (5/10, Magic of Incarnum p. 154)."
+      },
+      "ud_step_of_the_bodiless": {
+        "id": "ud_step_of_the_bodiless",
+        "name": "Step of the Bodiless (Su)",
+        "category": "su",
+        "description": "Invest essentia to gain +10 ft land speed per point and move at full speed without penalty while using Hide or Move Silently (Magic of Incarnum p. 154).",
+        "ruleOverrides": [
+          {
+            "id": "ud_ignore_stealth_penalty",
+            "ruleKey": "ignore_stealth_speed_penalty",
+            "value": true,
+            "priority": 10
+          }
+        ],
+        "grantedTags": [
+          "feature:step_of_the_bodiless"
+        ]
+      },
+      "ud_sneak_attack": {
+        "id": "ud_sneak_attack",
+        "name": "Sneak Attack (Ex)",
+        "category": "ex",
+        "description": "Deal +1d6 sneak attack damage at 2nd, +2d6 at 5th, and +3d6 at 8th level (Magic of Incarnum p. 154).",
+        "scalingPoolContribution": {
+          "poolId": "sneak_attack_dice",
+          "multiplier": 0.35,
+          "offset": 0.3,
+          "minClassLevel": 2
+        }
+      },
+      "ud_embrace_of_shadow": {
+        "id": "ud_embrace_of_shadow",
+        "name": "Embrace of Shadow (Su)",
+        "category": "su",
+        "description": "Invest essentia to gain 10% concealment per point and Hide in Plain Sight even while observed (Magic of Incarnum p. 154).",
+        "modifiers": [
+          {
+            "id": "ud_embrace_base_conceal",
+            "target": "magical_concealment",
+            "value": 20,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "trait:hide_in_plain_sight",
+          "feature:embrace_of_shadow"
+        ]
+      },
+      "ud_see_in_darkness": {
+        "id": "ud_see_in_darkness",
+        "name": "See in Darkness (Su)",
+        "category": "su",
+        "description": "See clearly in magical and nonmagical darkness out to 60 ft (Magic of Incarnum p. 155).",
+        "modifiers": [
+          {
+            "id": "ud_darkvision_60",
+            "target": "sense_range:darkvision",
+            "value": 60,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "trait:darkvision",
+          "trait:see_in_darkness"
+        ]
+      },
+      "ud_soul_chill_strike": {
+        "id": "ud_soul_chill_strike",
+        "name": "Soul Chill Strike (Su)",
+        "category": "su",
+        "description": "Channel icy shadow incarnum on melee strikes to inflict 1d4 Strength damage on a failed Fortitude save (Magic of Incarnum p. 155).",
+        "weaponStrikeRiders": [
+          {
+            "kind": "ability_damage",
+            "id": "ud_soul_chill_str",
+            "ability": "str",
+            "damageDice": "1d4",
+            "saveType": "fort",
+            "saveEffect": "negates",
+            "dcBase": 10,
+            "dcHalfHd": true,
+            "dcAbility": "wis"
+          }
+        ],
+        "grantedTags": [
+          "feature:soul_chill_strike"
+        ]
+      },
+      "ud_kiss_of_the_shadows": {
+        "id": "ud_kiss_of_the_shadows",
+        "name": "Kiss of the Shadows (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day as a swift action, become incorporeal shadow for 5 rounds (Magic of Incarnum p. 155).",
+        "resourcePool": {
+          "poolId": "kiss_of_the_shadows",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "kiss_of_the_shadows_active",
+            "durationRounds": 5,
+            "grantedTags": [
+              "trait:incorporeal",
+              "subtype:incorporeal"
+            ]
+          }
+        }
+      },
+      "ud_sight_of_the_eyeless": {
+        "id": "ud_sight_of_the_eyeless",
+        "name": "Sight of the Eyeless (Su)",
+        "category": "su",
+        "description": "Gain blindsight out to 30 ft by sensing soul essence around you (Magic of Incarnum p. 155).",
+        "modifiers": [
+          {
+            "id": "ud_blindsight_30",
+            "target": "sense_range:blindsight",
+            "value": 30,
+            "type": "untyped"
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 2,
+        "willSave": 2,
+        "features": [
+          "ud_step_of_the_bodiless"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "ud_incarnum_advancement",
+          "ud_sneak_attack"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 3,
+        "willSave": 3,
+        "features": [
+          "ud_embrace_of_shadow"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "ud_incarnum_advancement",
+          "ud_see_in_darkness"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 1,
+        "refSave": 4,
+        "willSave": 4,
+        "features": [
+          "ud_sneak_attack"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "ud_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 2,
+        "refSave": 5,
+        "willSave": 5,
+        "features": [
+          "ud_soul_chill_strike"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 2,
+        "refSave": 6,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "ud_incarnum_advancement",
+          "ud_sneak_attack"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 3,
+        "refSave": 6,
+        "willSave": 6,
+        "features": [
+          "ud_kiss_of_the_shadows"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 3,
+        "refSave": 7,
+        "willSave": 7,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "ud_incarnum_advancement",
+          "ud_sight_of_the_eyeless"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "apparition_ribbon": {
+    "id": "apparition_ribbon",
+    "name": "Apparition Ribbon",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["throat"],
+    "alignmentDescriptors": [],
+    "description": "Allows your attacks to strike incorporeal creatures as if using a ghost touch weapon, and reduces incorporeal miss chance. Bound to the Throat chakra, lets you become briefly incorporeal (Magic of Incarnum p. 58).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_apparition_ribbon",
+      "name": "Apparition Ribbon",
+      "category": "su",
+      "description": "Attacks affect incorporeal targets (+1 insight attack/damage per essentia vs incorporeal).",
+      "grantedTags": ["bypass:incorporeal"],
+      "modifiers": [
+        {
+          "id": "apparition_ribbon_vs_incorporeal_atk",
+          "target": "attack",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "apparition_ribbon",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "targetTagsAny": ["subtype:incorporeal"]
+          }
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "apparition_incorporeal",
+        "name": "Apparition Form",
+        "abilityType": "su",
+        "actionCost": "move",
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "1 round",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "throat",
+        "description": "Become incorporeal for 1 round (Throat bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "apparition_incorporeal_cond",
+            "type": "condition",
+            "targetRole": "caster",
+            "conditionId": "incorporeal",
+            "duration": "1 round"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "throat": {
+        "description": "Unlocks Apparition Form to become incorporeal as a move action.",
+        "grantedTags": ["trait:incorporeal"]
+      }
+    }
+  }
+}

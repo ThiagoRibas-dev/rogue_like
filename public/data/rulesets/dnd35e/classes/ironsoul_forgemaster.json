@@ -1,0 +1,470 @@
+{
+  "ironsoul_forgemaster": {
+    "id": "ironsoul_forgemaster",
+    "name": "Ironsoul Forgemaster",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "appraise",
+      "concentration",
+      "craft",
+      "craft_armorsmithing",
+      "craft_weaponsmithing",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_architecture",
+      "profession",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "race_in",
+          "allowedRaces": [
+            "dwarf",
+            "aquatic_dwarf",
+            "arctic_dwarf",
+            "desert_dwarf",
+            "earth_dwarf",
+            "jungle_dwarf"
+          ]
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "craft_armorsmithing",
+          "minRanks": 8
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "craft_weaponsmithing",
+          "minRanks": 8
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_class_level",
+              "classId": "incarnate",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "soulborn",
+              "minLevel": 4
+            },
+            {
+              "type": "has_feat",
+              "featId": "shape_soulmeld"
+            }
+          ]
+        }
+      ]
+    },
+    "essentiaReceptacles": [
+      {
+        "receptacleId": "class:forgemaster_shield_bond",
+        "label": "Shield Bond (+Energy Res)",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [
+          {
+            "id": "if_shield_bond_fire",
+            "target": "energy_resistance:fire",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:forgemaster_shield_bond",
+              "multiplier": 5,
+              "flatOffset": 0
+            },
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": [
+                "shield:equipped"
+              ]
+            }
+          },
+          {
+            "id": "if_shield_bond_cold",
+            "target": "energy_resistance:cold",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:forgemaster_shield_bond",
+              "multiplier": 5,
+              "flatOffset": 0
+            },
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": [
+                "shield:equipped"
+              ]
+            }
+          }
+        ],
+        "perPointTags": []
+      },
+      {
+        "receptacleId": "class:forgemaster_armor_bond",
+        "label": "Armor Bond (+DR)",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [
+          {
+            "id": "if_armor_bond_dr",
+            "target": "dr_amount",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:forgemaster_armor_bond",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "untyped",
+            "condition": {
+              "selfTagsNone": [
+                "armor:none"
+              ]
+            }
+          }
+        ],
+        "perPointTags": []
+      }
+    ],
+    "featureDetails": {
+      "if_incarnum_advancement": {
+        "id": "if_incarnum_advancement",
+        "name": "Meldshaping Advancement (Incarnum)",
+        "category": "caster_advancement",
+        "description": "Advances an existing meldshaping class (soulmelds, essentia, chakra binds, meldshaper level) at Ironsoul Forgemaster levels 2-10 (9/10, Magic of Incarnum p. 116)."
+      },
+      "if_forge_lore": {
+        "id": "if_forge_lore",
+        "name": "Forge Lore (Ex)",
+        "category": "ex",
+        "description": "Add Ironsoul Forgemaster class level on Craft (armorsmithing) and Craft (weaponsmithing) checks (Magic of Incarnum p. 116).",
+        "modifiers": [
+          {
+            "id": "if_forge_lore_armor",
+            "target": "skill:craft_armorsmithing",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "ironsoul_forgemaster",
+              "multiplier": 1
+            },
+            "type": "untyped"
+          },
+          {
+            "id": "if_forge_lore_weapon",
+            "target": "skill:craft_weaponsmithing",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "ironsoul_forgemaster",
+              "multiplier": 1
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "if_secrets_of_the_forge": {
+        "id": "if_secrets_of_the_forge",
+        "name": "Secrets of the Forge (Ex)",
+        "category": "ex",
+        "description": "Craft magical arms and armor using meldshaper level as caster level without needing spellcasting (Magic of Incarnum p. 116).",
+        "virtualFeatGrants": [
+          {
+            "featId": "craft_magic_arms_and_armor",
+            "ignorePrerequisites": true
+          }
+        ],
+        "grantedTags": [
+          "feature:secrets_of_the_forge"
+        ]
+      },
+      "if_shield_bond": {
+        "id": "if_shield_bond",
+        "name": "Shield Bond (Su)",
+        "category": "su",
+        "description": "While wielding a shield you crafted, invest essentia to gain energy resistance 5 per point against acid, cold, electricity, fire, and sonic (Magic of Incarnum p. 117).",
+        "activationCondition": {
+          "selfTagsAll": [
+            "shield:equipped"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "if_shield_bond_acid",
+            "target": "energy_resistance:acid",
+            "value": 5,
+            "type": "untyped"
+          },
+          {
+            "id": "if_shield_bond_elec",
+            "target": "energy_resistance:electricity",
+            "value": 5,
+            "type": "untyped"
+          },
+          {
+            "id": "if_shield_bond_sonic",
+            "target": "energy_resistance:sonic",
+            "value": 5,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:shield_bond"
+        ]
+      },
+      "if_armor_bond": {
+        "id": "if_armor_bond",
+        "name": "Armor Bond (Su)",
+        "category": "su",
+        "description": "While wearing armor you crafted, gain damage reduction and heavy fortification when invested with essentia (Magic of Incarnum p. 117).",
+        "activationCondition": {
+          "selfTagsNone": [
+            "armor:none"
+          ]
+        },
+        "damageReduction": {
+          "amount": 2,
+          "bypassTags": [
+            "adamantine"
+          ]
+        },
+        "grantedTags": [
+          "feature:armor_bond"
+        ]
+      },
+      "if_arms_shoulders_chakras": {
+        "id": "if_arms_shoulders_chakras",
+        "name": "Chakra Binds (Arms, Shoulders) (Su)",
+        "category": "su",
+        "description": "Unlock Arms and Shoulders chakra binds for your meldshaping progression (Magic of Incarnum p. 118).",
+        "grantedTags": [
+          "chakra:arms",
+          "chakra:shoulders"
+        ]
+      },
+      "if_weapon_bond": {
+        "id": "if_weapon_bond",
+        "name": "Weapon Bond (Su)",
+        "category": "su",
+        "description": "While wielding a weapon you crafted, deal bonus fire/energy damage and daze living foes on a failed Fortitude save (Magic of Incarnum p. 118).",
+        "modifiers": [
+          {
+            "id": "if_weapon_bond_dmg",
+            "target": "damage",
+            "value": 3,
+            "type": "untyped"
+          }
+        ],
+        "weaponStrikeRiders": [
+          {
+            "kind": "apply_status_bundle",
+            "id": "if_weapon_bond_daze",
+            "target": "defender",
+            "statusId": "forgemaster_weapon_daze",
+            "displayName": "Forgemaster Daze",
+            "durationRounds": 1,
+            "polarity": "debuff",
+            "linkedConditionId": "dazed",
+            "saveType": "fort",
+            "dcBase": 10,
+            "dcHalfHd": true,
+            "dcAbility": "con"
+          }
+        ],
+        "grantedTags": [
+          "feature:weapon_bond"
+        ]
+      },
+      "if_heart_chakra": {
+        "id": "if_heart_chakra",
+        "name": "Chakra Bind (Heart) (Su)",
+        "category": "su",
+        "description": "Unlock the Heart chakra bind (Magic of Incarnum p. 118).",
+        "grantedTags": [
+          "chakra:heart"
+        ]
+      },
+      "if_forgemasters_blessing": {
+        "id": "if_forgemasters_blessing",
+        "name": "Forgemaster's Blessing (Su)",
+        "category": "su",
+        "description": "Masterwork and bonded gear grants +2 deflection AC and +2 resistance to all saves while armored (Magic of Incarnum p. 118).",
+        "activationCondition": {
+          "selfTagsNone": [
+            "armor:none"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "if_blessing_ac",
+            "target": "ac",
+            "value": 2,
+            "type": "deflection"
+          },
+          {
+            "id": "if_blessing_saves",
+            "target": "saves",
+            "value": 2,
+            "type": "resistance"
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "if_forge_lore",
+          "if_secrets_of_the_forge"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement",
+          "if_shield_bond"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement",
+          "if_armor_bond"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement",
+          "if_arms_shoulders_chakras"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement",
+          "if_weapon_bond"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "if_incarnum_advancement",
+          "if_heart_chakra",
+          "if_forgemasters_blessing"
+        ]
+      }
+    ]
+  }
+}

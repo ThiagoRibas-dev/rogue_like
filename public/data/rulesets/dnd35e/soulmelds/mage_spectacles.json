@@ -1,0 +1,79 @@
+{
+  "mage_spectacles": {
+    "id": "mage_spectacles",
+    "name": "Mage's Spectacles",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["brow"],
+    "alignmentDescriptors": [],
+    "description": "Grants a +4 insight bonus on Decipher Script, Spellcraft, and Use Magic Device checks (+2 per invested essentia) and lets you read magic. Bound to the Brow chakra, empowers arcane study and spell save DCs (Magic of Incarnum p. 78).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_mage_spectacles",
+      "name": "Mage's Spectacles",
+      "category": "su",
+      "description": "+4 insight on Decipher Script, Spellcraft, and Use Magic Device (+2 per invested essentia), plus Read Magic.",
+      "grantedTags": ["trait:read_magic"],
+      "modifiers": [
+        {
+          "id": "mage_spectacles_decipher",
+          "target": "skill:decipher_script",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "mage_spectacles",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "insight"
+        },
+        {
+          "id": "mage_spectacles_spellcraft",
+          "target": "skill:spellcraft",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "mage_spectacles",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "insight"
+        },
+        {
+          "id": "mage_spectacles_umd",
+          "target": "skill:use_magic_device",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "mage_spectacles",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "brow": {
+        "description": "Allows taking 10 on skill checks under stress and grants a +1 insight bonus to spell save DCs.",
+        "modifiers": [
+          {
+            "id": "mage_spectacles_brow_dc",
+            "target": "spell_dc",
+            "value": 1,
+            "type": "insight"
+          }
+        ],
+        "ruleOverrides": [
+          {
+            "id": "mage_spectacles_take10",
+            "ruleKey": "allow_take10_under_stress",
+            "value": true
+          }
+        ]
+      }
+    }
+  }
+}

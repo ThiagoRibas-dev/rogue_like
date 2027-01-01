@@ -1,0 +1,73 @@
+{
+  "thunderstep_boots": {
+    "id": "thunderstep_boots",
+    "name": "Thunderstep Boots",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["feet"],
+    "alignmentDescriptors": [],
+    "description": "When charging, your melee attacks deal extra sonic damage scaling with invested essentia. Bound to the Feet chakra, a thunderous charge strike can stun the target (Magic of Incarnum p. 90).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_thunderstep_boots",
+      "name": "Thunderstep Boots",
+      "category": "su",
+      "description": "Bonus sonic melee damage on a charge (+2 per invested essentia + 2).",
+      "modifiers": [
+        {
+          "id": "thunderstep_boots_charge_sonic",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "thunderstep_boots",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "untyped",
+          "effectTags": ["sonic"],
+          "condition": {
+            "selfTagsAny": ["condition:charging", "stance:charge"]
+          }
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "thunderstep_charge_stun",
+        "name": "Thunderstep Shockwave",
+        "abilityType": "su",
+        "actionCost": "free",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 round",
+        "saveType": "fort",
+        "saveEffect": "partial",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "feet",
+        "description": "Deals 1d4 sonic damage and forces a Fortitude save or stuns the target for 1 round (Feet bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "thunderstep_sonic_dmg",
+            "type": "damage",
+            "targetRole": "primary_target",
+            "dice": "1d4",
+            "damageType": "sonic"
+          },
+          {
+            "unitId": "thunderstep_stun_cond",
+            "type": "condition",
+            "targetRole": "primary_target",
+            "conditionId": "stunned",
+            "duration": "1 round"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "feet": {
+        "description": "Unlocks Thunderstep Shockwave to stun targets struck during a charge."
+      }
+    }
+  }
+}

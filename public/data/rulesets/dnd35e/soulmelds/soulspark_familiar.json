@@ -1,0 +1,110 @@
+{
+  "soulspark_familiar": {
+    "id": "soulspark_familiar",
+    "name": "Soulspark Familiar",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["crown", "brow", "throat"],
+    "alignmentDescriptors": [],
+    "description": "Manifests a glowing soulspark companion that grants Alertness (+2 on Listen and Spot checks). Bound to Crown, grants telepathy; bound to Brow, shares senses; bound to Throat, unleashes an energy ray (Magic of Incarnum p. 88).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_soulspark_familiar",
+      "name": "Soulspark Familiar",
+      "category": "su",
+      "description": "+2 on Listen and Spot checks and summons a Soulspark companion.",
+      "modifiers": [
+        {
+          "id": "soulspark_familiar_listen",
+          "target": "skill:listen",
+          "value": 2,
+          "type": "untyped"
+        },
+        {
+          "id": "soulspark_familiar_spot",
+          "target": "skill:spot",
+          "value": 2,
+          "type": "untyped"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "summon_soulspark",
+        "name": "Summon Soulspark",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 10,
+        "targetScope": "self",
+        "duration": "10 minutes",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Manifests an obedient soulspark companion to fight alongside you.",
+        "spellEffectUnits": [
+          {
+            "unitId": "summon_soulspark_unit",
+            "type": "summon",
+            "targetRole": "caster",
+            "summonPool": [
+              {
+                "raceId": "lantern_archon",
+                "countDice": "1",
+                "minCasterLevel": 1
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "abilityId": "soulspark_blast",
+        "name": "Soulspark Energy Ray",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "throat",
+        "description": "Fires a ranged touch ray of raw incarnum energy dealing 1d8 force damage (Throat bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "soulspark_blast_dmg",
+            "type": "damage",
+            "targetRole": "primary_target",
+            "dice": "1d8",
+            "damageType": "force"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Establishes a telepathic link with your soulspark and nearby minds.",
+        "grantedTags": ["trait:telepathy"]
+      },
+      "brow": {
+        "description": "Shares sensory acuity, granting low-light vision and +2 insight on Listen and Spot checks.",
+        "grantedTags": ["trait:low_light_vision"],
+        "modifiers": [
+          {
+            "id": "soulspark_brow_listen",
+            "target": "skill:listen",
+            "value": 2,
+            "type": "insight"
+          },
+          {
+            "id": "soulspark_brow_spot",
+            "target": "skill:spot",
+            "value": 2,
+            "type": "insight"
+          }
+        ]
+      },
+      "throat": {
+        "description": "Unlocks Soulspark Energy Ray."
+      }
+    }
+  }
+}

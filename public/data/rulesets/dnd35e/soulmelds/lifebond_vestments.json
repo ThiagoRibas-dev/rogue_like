@@ -1,0 +1,73 @@
+{
+  "lifebond_vestments": {
+    "id": "lifebond_vestments",
+    "name": "Lifebond Vestments",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["arms", "heart"],
+    "alignmentDescriptors": [],
+    "description": "Grants a +2 insight bonus on Heal checks (+2 per invested essentia) and lets you mend an adjacent ally's wounds. Bound to Heart, grants immunity to death effects and energy drain (Magic of Incarnum p. 75).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_lifebond_vestments",
+      "name": "Lifebond Vestments",
+      "category": "su",
+      "description": "+2 insight on Heal checks (+2 per invested essentia) and Lifebond Mend.",
+      "modifiers": [
+        {
+          "id": "lifebond_vestments_heal",
+          "target": "skill:heal",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "lifebond_vestments",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "lifebond_heal_ally",
+        "name": "Lifebond Transfer",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 5,
+        "targetScope": "ally",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Channel incarnum vitality into an adjacent ally, restoring 2d6 hit points.",
+        "spellEffectUnits": [
+          {
+            "unitId": "lifebond_heal_unit",
+            "type": "healing",
+            "targetRole": "primary_target",
+            "dice": "2d6"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "arms": {
+        "description": "Further sharpens restorative focus (+4 insight bonus on Heal checks).",
+        "modifiers": [
+          {
+            "id": "lifebond_arms_heal",
+            "target": "skill:heal",
+            "value": 4,
+            "type": "insight"
+          }
+        ]
+      },
+      "heart": {
+        "description": "Grants immunity to death effects and energy drain.",
+        "immunities": ["death_effects", "energy_drain"],
+        "grantedTags": ["immune:death_effects", "immune:energy_drain"]
+      }
+    }
+  }
+}

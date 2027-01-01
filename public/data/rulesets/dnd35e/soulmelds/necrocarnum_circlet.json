@@ -1,0 +1,93 @@
+{
+  "necrocarnum_circlet": {
+    "id": "necrocarnum_circlet",
+    "name": "Necrocarnum Circlet",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["crown"],
+    "alignmentDescriptors": ["evil"],
+    "description": "A band of dark blue necrocarnum encircles your brow, granting darkvision and +2 insight on saves against undead (+1 per invested essentia). Bound to Crown, lets you animate a necrocarnum zombie and grants blindsight against undead (Magic of Incarnum p. 78).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_necrocarnum_circlet",
+      "name": "Necrocarnum Circlet",
+      "category": "su",
+      "description": "Darkvision 30 ft (+15 ft/essentia) and +2 insight on saves against undead (+1/essentia).",
+      "grantedTags": ["trait:darkvision", "senses:detect_evil"],
+      "modifiers": [
+        {
+          "id": "necrocarnum_circlet_darkvision",
+          "target": "sense_range:darkvision",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_circlet",
+            "multiplier": 15,
+            "flatOffset": 30
+          },
+          "type": "untyped"
+        },
+        {
+          "id": "necrocarnum_circlet_saves_vs_undead",
+          "target": "saves",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_circlet",
+            "multiplier": 1,
+            "flatOffset": 2
+          },
+          "type": "insight",
+          "condition": {
+            "targetTagsAny": ["type:undead"]
+          }
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "animate_necrocarnum_zombie",
+        "name": "Animate Necrocarnum Zombie",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "self",
+        "duration": "24 hours",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "crown",
+        "description": "Bind necrocarnum into a corpse to raise a necrocarnum zombie servant.",
+        "spellEffectUnits": [
+          {
+            "type": "summon",
+            "unitId": "necrocarnum_zombie_summon",
+            "targetRole": "caster",
+            "summonPool": [
+              {
+                "raceId": "zombie",
+                "templateId": "zombie",
+                "countDice": "1",
+                "minCasterLevel": 1
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Unlocks Animate Necrocarnum Zombie and grants +2 profane bonus on Will saves (Magic of Incarnum p. 78).",
+        "modifiers": [
+          {
+            "id": "necrocarnum_circlet_crown_will",
+            "target": "save_will",
+            "value": 2,
+            "type": "profane"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -87,7 +87,17 @@
         "id": "totem_chakra_bind",
         "name": "Totem Chakra Bind (+1 Capacity)",
         "category": "su",
-        "description": "Unlock your Totem chakra bind (does not occupy a magic item slot) and increase the Essentia capacity of any soulmeld bound to your Totem chakra by +1."
+        "description": "Unlock your Totem chakra bind (does not occupy a magic item slot) and increase the Essentia capacity of any soulmeld bound to your Totem chakra by +1.",
+        "ruleOverrides": [
+          {
+            "id": "totem_bind_unlocked",
+            "ruleKey": "totem_chakra_bind_unlocked",
+            "value": true
+          }
+        ],
+        "grantedTags": [
+          "feature:totem_chakra_bind"
+        ]
       },
       "totem_protection": {
         "id": "totem_protection",
@@ -110,7 +120,19 @@
         "id": "rebind_totem_soulmeld",
         "name": "Rebind Totem Soulmeld (1/day)",
         "category": "su",
-        "description": "As a full-round action once per day, unbind your Totem soulmeld and bind another shaped soulmeld to your Totem chakra."
+        "usageMode": "activated",
+        "description": "As a full-round action once per day, unbind your Totem soulmeld and bind another shaped soulmeld to your Totem chakra.",
+        "resourcePool": {
+          "poolId": "rebind_totem_soulmeld",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "full_round",
+          "poolAction": {
+            "kind": "rebind_chakra_soulmeld",
+            "chakraId": "totem",
+            "actionCost": "full_round"
+          }
+        }
       }
     },
     "progression": [

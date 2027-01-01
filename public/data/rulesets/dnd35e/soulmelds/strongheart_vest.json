@@ -1,0 +1,45 @@
+{
+  "strongheart_vest": {
+    "id": "strongheart_vest",
+    "name": "Strongheart Vest",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["heart"],
+    "alignmentDescriptors": [],
+    "description": "Reduces incoming ability damage and bolsters Fortitude saves against poison and disease (+1 insight per invested essentia + 1). Bound to the Heart chakra, grants immunity to energy drain and ability drain (Magic of Incarnum p. 89).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_strongheart_vest",
+      "name": "Strongheart Vest",
+      "category": "su",
+      "description": "Ability damage buffer and +1 insight (+1 per essentia) on Fortitude saves vs poison and disease.",
+      "abilityDamageAbsorption": {
+        "amount": 2
+      },
+      "modifiers": [
+        {
+          "id": "strongheart_vest_fort",
+          "target": "save_fort",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "strongheart_vest",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "insight",
+          "condition": {
+            "effectTagsAny": ["effect:poison", "effect:disease"]
+          }
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "heart": {
+        "description": "Grants immunity to energy drain and ability drain.",
+        "immunities": ["energy_drain", "ability_drain"],
+        "grantedTags": ["immune:energy_drain", "immune:ability_drain"]
+      }
+    }
+  }
+}

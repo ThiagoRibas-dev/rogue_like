@@ -1,0 +1,125 @@
+{
+  "rageclaws": {
+    "id": "rageclaws",
+    "name": "Rageclaws",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "hands"],
+    "alignmentDescriptors": [],
+    "description": "Blood-red incarnum claws wrap your hands, allowing you to act normally at negative HP and extending your survival threshold (+1 attack per invested essentia). Bound to Hands, grants two 1d4 claw natural attacks; bound to Totem, grants immunity to fear and a morale bonus on damage (Magic of Incarnum p. 84).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_rageclaws",
+      "name": "Rageclaws",
+      "category": "su",
+      "description": "Act normally at negative HP and gain +1 morale attack bonus (+1 per invested essentia).",
+      "ruleOverrides": [
+        {
+          "id": "rageclaws_act_negative_hp",
+          "ruleKey": "act_while_negative_hp",
+          "value": true,
+          "priority": 10
+        },
+        {
+          "id": "rageclaws_auto_stabilize",
+          "ruleKey": "auto_stabilize_negative_hp",
+          "value": true,
+          "priority": 10
+        },
+        {
+          "id": "rageclaws_suppress_death",
+          "ruleKey": "suppress_hp_death_threshold",
+          "value": true,
+          "priority": 10
+        }
+      ],
+      "modifiers": [
+        {
+          "id": "rageclaws_atk",
+          "target": "attack",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "rageclaws",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "morale"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "hands": {
+        "description": "Grants two 1d4 secondary claw natural attacks gaining +1 enhancement on attack and damage rolls per invested essentia (Magic of Incarnum p. 84).",
+        "grantedNaturalWeapons": [
+          {
+            "id": "rageclaw_claw",
+            "name": "Rageclaw",
+            "naturalType": "claw",
+            "count": 2,
+            "isPrimary": false,
+            "damageDice": "1d4",
+            "damageType": "slashing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "rageclaw_hand"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "rageclaw_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "rageclaws",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:rageclaw_claw"]
+            }
+          },
+          {
+            "id": "rageclaw_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "rageclaws",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:rageclaw_claw"]
+            }
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants immunity to fear and +2 morale bonus on damage rolls (+1 per invested essentia).",
+        "immunities": ["fear"],
+        "grantedTags": ["immune:fear"],
+        "modifiers": [
+          {
+            "id": "rageclaws_totem_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "rageclaws",
+              "multiplier": 1,
+              "flatOffset": 2
+            },
+            "type": "morale"
+          }
+        ]
+      }
+    }
+  }
+}

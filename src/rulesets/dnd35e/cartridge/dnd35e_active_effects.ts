@@ -38,6 +38,7 @@ import { evaluateLethalDamageInterception } from '../combat/lethal_interception.
 import { resolveActiveMartialStanceDefinitions } from '../combat/maneuver_stance_helpers.ts';
 import { applyConditionWithEscalation, summarizeConditionEffects } from '../combat/maneuvers_conditions.ts';
 import { evaluateDiceExpression } from '../math/dice.ts';
+import { hasIncarnumStateOrModifiers, syncActorIncarnumState } from '../magic/incarnum.ts';
 import { evaluateActiveSpellAuraContributions } from '../magic/spell_aura_resolver.ts';
 import { POLARITY_COLORS } from '../magic/spell_duration.ts';
 import { revokeModifiersByPathPrefix } from '../modifiers/provenance.ts';
@@ -207,6 +208,9 @@ export function onDnD35eStatusEffectExpired(
         conditions: nextConditions
       });
       nextState = syncDnD35eActorSpatialFootprint(nextState, entityId);
+      if (hasIncarnumStateOrModifiers(nextState, entityId)) {
+        nextState = syncActorIncarnumState(nextState, entityId);
+      }
     }
     if (preEffectiveMaxHp !== undefined) {
       nextState = syncActorHpForEffectiveMaxHpDelta(nextState, entityId, preEffectiveMaxHp);

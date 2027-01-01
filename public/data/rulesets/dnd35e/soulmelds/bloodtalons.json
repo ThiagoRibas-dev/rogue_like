@@ -1,0 +1,133 @@
+{
+  "bloodtalons": {
+    "id": "bloodtalons",
+    "name": "Bloodtalons",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "hands"],
+    "alignmentDescriptors": [],
+    "description": "Crimson incarnum claws sheathe your hands, granting a +2 competence bonus on Spot checks (+2 per invested essentia) and allowing you to remain active while disabled or at negative HP. Bound to Hands, empowers your claws with keen strikes; bound to Totem, grants two 1d4 claw natural attacks (+1 enhancement per invested essentia) (Magic of Incarnum p. 60).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_bloodtalons",
+      "name": "Bloodtalons",
+      "category": "su",
+      "description": "+2 competence on Spot (+2/essentia) and remain active while at negative HP.",
+      "grantedTags": ["trait:negate_bleed"],
+      "ruleOverrides": [
+        {
+          "id": "bloodtalons_act_negative_hp",
+          "ruleKey": "act_while_negative_hp",
+          "value": true,
+          "priority": 10
+        },
+        {
+          "id": "bloodtalons_auto_stabilize",
+          "ruleKey": "auto_stabilize_negative_hp",
+          "value": true,
+          "priority": 10
+        }
+      ],
+      "modifiers": [
+        {
+          "id": "bloodtalons_spot",
+          "target": "skill:spot",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "bloodtalons",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Grants two 1d4 secondary claw natural attacks gaining +1 enhancement on attack and damage rolls per invested essentia (Magic of Incarnum p. 60).",
+        "grantedNaturalWeapons": [
+          {
+            "id": "bloodtalon_claw",
+            "name": "Bloodtalon Claw",
+            "naturalType": "claw",
+            "count": 2,
+            "isPrimary": false,
+            "damageDice": "1d4",
+            "damageType": "slashing",
+            "critThreatMin": 19,
+            "critMultiplier": 2,
+            "limbGroupId": "bloodtalon_hand"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "bloodtalons_totem_claw_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "bloodtalons",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:bloodtalon_claw"]
+            }
+          },
+          {
+            "id": "bloodtalons_totem_claw_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "bloodtalons",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:bloodtalon_claw"]
+            }
+          }
+        ]
+      },
+      "hands": {
+        "description": "Grants +1 insight bonus on melee attack and damage rolls (+1 per invested essentia) and immunity to fear.",
+        "immunities": ["fear"],
+        "grantedTags": ["immune:fear"],
+        "modifiers": [
+          {
+            "id": "bloodtalons_hands_atk",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "bloodtalons",
+              "multiplier": 1,
+              "flatOffset": 1
+            },
+            "type": "insight"
+          },
+          {
+            "id": "bloodtalons_hands_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "bloodtalons",
+              "multiplier": 1,
+              "flatOffset": 1
+            },
+            "type": "insight"
+          }
+        ]
+      }
+    }
+  }
+}

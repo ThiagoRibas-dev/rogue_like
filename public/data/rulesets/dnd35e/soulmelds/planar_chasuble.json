@@ -1,0 +1,103 @@
+{
+  "planar_chasuble": {
+    "id": "planar_chasuble",
+    "name": "Planar Chasuble",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["soul"],
+    "alignmentDescriptors": ["good", "evil", "law", "chaos"],
+    "description": "Grants energy resistance 5 (+5 per invested essentia) matching your alignment: Electricity (Good), Fire (Evil), Cold (Lawful), or Acid (Chaotic). Bound to the Soul chakra, grants outsider resilience and poison immunity (Magic of Incarnum p. 83).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_planar_chasuble",
+      "name": "Planar Chasuble",
+      "category": "su",
+      "description": "Alignment-based energy resistance 5 (+5 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "planar_chasuble_good_elec",
+          "target": "energy_resistance:electricity",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "planar_chasuble",
+            "multiplier": 5,
+            "flatOffset": 5
+          },
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["alignment:good"]
+          }
+        },
+        {
+          "id": "planar_chasuble_evil_fire",
+          "target": "energy_resistance:fire",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "planar_chasuble",
+            "multiplier": 5,
+            "flatOffset": 5
+          },
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["alignment:evil"]
+          }
+        },
+        {
+          "id": "planar_chasuble_lawful_cold",
+          "target": "energy_resistance:cold",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "planar_chasuble",
+            "multiplier": 5,
+            "flatOffset": 5
+          },
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["alignment:lawful"],
+            "selfTagsNone": ["alignment:good", "alignment:evil"]
+          }
+        },
+        {
+          "id": "planar_chasuble_chaotic_acid",
+          "target": "energy_resistance:acid",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "planar_chasuble",
+            "multiplier": 5,
+            "flatOffset": 5
+          },
+          "type": "untyped",
+          "condition": {
+            "selfTagsAll": ["alignment:chaotic"],
+            "selfTagsNone": ["alignment:good", "alignment:evil"]
+          }
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "soul": {
+        "description": "Grants immunity to poison and a +2 insight bonus on saving throws against outsiders.",
+        "immunities": ["poison"],
+        "grantedTags": ["immune:poison"],
+        "modifiers": [
+          {
+            "id": "planar_chasuble_soul_vs_outsider_saves",
+            "target": "saves",
+            "value": 2,
+            "type": "insight",
+            "condition": {
+              "targetTagsAny": ["type:outsider"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

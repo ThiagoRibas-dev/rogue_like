@@ -15,7 +15,7 @@ import { isHostile } from '../../../../utils/faction.ts';
 import { evaluateDnD35eEntityDAG } from '../../cartridge/dnd35e_dag_adapter.ts';
 import { DND35E_INCARNUM_KEY } from '../../constants/protocol_keys.constants.ts';
 import { parseParameterizedFeatId } from '../../effect_bundle.ts';
-import { executeSoulmeldReshape } from '../../magic/incarnum.ts';
+import { executeSoulmeldReshape, rebindActorChakraSoulmeld } from '../../magic/incarnum.ts';
 import {
   chargeManifestedWeaponPsychicStrike,
   dismissManifestedWeapon,
@@ -34,7 +34,7 @@ import { measureFootprintToFootprintDistanceFt } from '../../spatial/footprint_r
 import { executeProximitySenseSweep, executeSenseOverlayPoolAction } from '../../spatial/sense_resolver.ts';
 import { getDnD35EntityData, setDnD35EntityData } from '../../srd_registry.ts';
 import type { DnD35ConditionId, StatModifier } from '../../types/dnd35e.types.ts';
-import { getDnD35SystemContent } from '../../types/dnd35e_system.types.ts';
+import { type DnD35ChakraId, getDnD35SystemContent } from '../../types/dnd35e_system.types.ts';
 import { applyConditionWithEscalation } from '../condition_registry.ts';
 import { recoverSingleMartialManeuver } from '../maneuver_resolver.ts';
 import { resolveActorSavingThrow } from '../saving_throw_resolver.ts';
@@ -326,6 +326,20 @@ export const essentiaCapacityOverrideUnit: PoolActionUnit<'essentia_capacity_ove
         state: addMessage(state, `${label}: No active Essentia pool to overcharge.`, MessageLogCategory.System)
       };
     }
+    if (action.targetReceptacleFilter === 'all_soulmelds') {
+      const meldIds = Object.keys(essPool.capacityByReceptacle).filter(
+        (id) =>
+          !id.startsWith(DND35E_INCARNUM_KEY.FeatReceptaclePrefix) &&
+          !id.startsWith(DND35E_INCARNUM_KEY.ClassReceptaclePrefix)
+      );
+      if (meldIds.length === 0) {
+        return {
+          ok: false,
+          state: addMessage(state, `${label}: No shaped soulmelds found to overcharge.`, MessageLogCategory.System)
+        };
+      }
+      return { ok: true };
+    }
     const targetRec =
       options?.receptacleId ??
       Object.keys(essPool.capacityByReceptacle).find((id) =>
@@ -352,6 +366,40 @@ export const essentiaCapacityOverrideUnit: PoolActionUnit<'essentia_capacity_ove
       return {
         state: addMessage(state, `${label}: No active Essentia pool to overcharge.`, MessageLogCategory.System),
         success: false
+      };
+    }
+    if (action.targetReceptacleFilter === 'all_soulmelds') {
+      const meldIds = Object.keys(essPool.capacityByReceptacle).filter(
+        (id) =>
+          !id.startsWith(DND35E_INCARNUM_KEY.FeatReceptaclePrefix) &&
+          !id.startsWith(DND35E_INCARNUM_KEY.ClassReceptaclePrefix)
+      );
+      if (meldIds.length === 0) {
+        return {
+          state: addMessage(state, `${label}: No shaped soulmelds found to overcharge.`, MessageLogCategory.System),
+          success: false
+        };
+      }
+      const nextOverrides: Record<string, { readonly points: number; readonly expiresTurn: number }> = {
+        ...(essPool.effectivePointOverrides ?? {})
+      };
+      const expiresTurn = state.globalTurn + action.durationRounds;
+      for (const meldId of meldIds) {
+        const cap = essPool.capacityByReceptacle[meldId] ?? essPool.defaultCapacity;
+        nextOverrides[meldId] = { points: cap, expiresTurn };
+      }
+      const updatedPool = { ...essPool, effectivePointOverrides: nextOverrides };
+      const nextState = addComponent(state, actorId, {
+        ...pc,
+        pools: { ...pc.pools, [DND35E_INCARNUM_KEY.EssentiaPoolId]: updatedPool }
+      });
+      return {
+        state: addMessage(
+          nextState,
+          `${label}: All ${meldIds.length} shaped soulmeld(s) treated at full Essentia capacity for ${action.durationRounds} round(s).`,
+          MessageLogCategory.System
+        ),
+        success: true
       };
     }
     const targetRec =
@@ -391,6 +439,54 @@ export const essentiaCapacityOverrideUnit: PoolActionUnit<'essentia_capacity_ove
       ),
       success: true
     };
+  }
+};
+
+export const rebindChakraSoulmeldUnit: PoolActionUnit<'rebind_chakra_soulmeld'> = {
+  kind: 'rebind_chakra_soulmeld',
+  validate: ({ state, actorId, label, action, options }) => {
+    const targetMeldId = options?.shapeMeldId ?? options?.receptacleId;
+    if (!targetMeldId) {
+      return {
+        ok: false,
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'Invalid Rebind',
+          logMessage: `${label}: Specify a shaped soulmeld ID to bind to ${action.chakraId}.`
+        })
+      };
+    }
+    const dryRes = rebindActorChakraSoulmeld(state, actorId, action.chakraId as DnD35ChakraId, targetMeldId, {
+      actionCost: action.actionCost,
+      consumeAction: false
+    });
+    if (!dryRes.success) {
+      return {
+        ok: false,
+        state: reportActorActionBlocked(state, actorId, {
+          headText: 'Rebind Blocked',
+          logMessage: dryRes.reason ?? `${label}: Cannot rebind ${action.chakraId} chakra.`
+        })
+      };
+    }
+    return { ok: true };
+  },
+  execute: ({ state, actorId, label, action, options }) => {
+    const targetMeldId = options?.shapeMeldId ?? options?.receptacleId;
+    if (!targetMeldId) {
+      return {
+        state: addMessage(
+          state,
+          `${label}: Specify a shaped soulmeld ID to bind to ${action.chakraId}.`,
+          MessageLogCategory.System
+        ),
+        success: false
+      };
+    }
+    const res = rebindActorChakraSoulmeld(state, actorId, action.chakraId as DnD35ChakraId, targetMeldId, {
+      actionCost: action.actionCost,
+      consumeAction: false
+    });
+    return { state: res.state, success: res.success };
   }
 };
 

@@ -1,0 +1,128 @@
+{
+  "sphinx_claws": {
+    "id": "sphinx_claws",
+    "name": "Sphinx Claws",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "hands"],
+    "alignmentDescriptors": [],
+    "description": "Golden leonine claws of incarnum cover your hands, granting a +1 competence bonus on Strength-based skill and grapple checks (+1 per invested essentia). Bound to Hands, grants Pounce with natural weapons; bound to Totem, grants two 1d8 claw natural attacks (Magic of Incarnum p. 88).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_sphinx_claws",
+      "name": "Sphinx Claws",
+      "category": "su",
+      "description": "+1 competence bonus on Strength-based skills and grapple checks (+1 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "sphinx_claws_climb",
+          "target": "skill:climb",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "sphinx_claws",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "competence"
+        },
+        {
+          "id": "sphinx_claws_jump",
+          "target": "skill:jump",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "sphinx_claws",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "competence"
+        },
+        {
+          "id": "sphinx_claws_swim",
+          "target": "skill:swim",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "sphinx_claws",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "competence"
+        },
+        {
+          "id": "sphinx_claws_grapple",
+          "target": "grapple",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "sphinx_claws",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "hands": {
+        "description": "Grants Pounce when charging with natural weapons (Magic of Incarnum p. 88).",
+        "grantedTags": ["trait:pounce"]
+      },
+      "totem": {
+        "description": "Grants two 1d8 secondary claw natural attacks gaining +1 enhancement on attack and damage rolls per invested essentia.",
+        "grantedNaturalWeapons": [
+          {
+            "id": "sphinx_claw",
+            "name": "Sphinx Claw",
+            "naturalType": "claw",
+            "count": 2,
+            "isPrimary": false,
+            "damageDice": "1d8",
+            "damageType": "slashing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "sphinx_claw"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "sphinx_claw_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "sphinx_claws",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:sphinx_claw"]
+            }
+          },
+          {
+            "id": "sphinx_claw_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "sphinx_claws",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:sphinx_claw"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

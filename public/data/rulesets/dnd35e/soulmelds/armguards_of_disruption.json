@@ -1,0 +1,121 @@
+{
+  "armguards_of_disruption": {
+    "id": "armguards_of_disruption",
+    "name": "Armguards of Disruption",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["arms"],
+    "alignmentDescriptors": [],
+    "description": "Make a melee touch attack against an undead creature dealing 1d6 positive energy damage (+1d6 per invested essentia). Bound to the Arms chakra, adds disruption to melee strikes and can daze undead (Magic of Incarnum p. 59).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_armguards_of_disruption",
+      "name": "Armguards of Disruption",
+      "category": "su",
+      "description": "Insight bonus to damage against undead (+1 per invested essentia) and Disrupt Undead Touch.",
+      "modifiers": [
+        {
+          "id": "armguards_vs_undead_dmg",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "armguards_of_disruption",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight",
+          "condition": {
+            "targetTagsAny": ["type:undead"]
+          }
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "disrupt_undead_touch",
+        "name": "Disrupting Touch",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Melee touch attack dealing 1d6 positive energy damage to an undead creature.",
+        "spellEffectUnits": [
+          {
+            "unitId": "disrupt_undead_damage",
+            "type": "damage",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "positive",
+            "condition": {
+              "targetTagsAny": ["type:undead"]
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "disrupt_undead_daze",
+        "name": "Disrupting Strike",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "1 round",
+        "saveType": "will",
+        "saveEffect": "partial",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "arms",
+        "description": "Deals 2d6 positive energy damage to an undead creature and forces a Will save or dazes it for 1 round (Arms bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "disrupt_strike_damage",
+            "type": "damage",
+            "targetRole": "primary_target",
+            "dice": "2d6",
+            "damageType": "positive",
+            "condition": {
+              "targetTagsAny": ["type:undead"]
+            }
+          },
+          {
+            "unitId": "disrupt_strike_daze",
+            "type": "condition",
+            "targetRole": "primary_target",
+            "conditionId": "dazed",
+            "duration": "1 round",
+            "condition": {
+              "targetTagsAny": ["type:undead"]
+            }
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "arms": {
+        "description": "Grants +1 insight bonus on attack rolls against undead per invested essentia and unlocks Disrupting Strike.",
+        "modifiers": [
+          {
+            "id": "armguards_arms_vs_undead_atk",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "armguards_of_disruption",
+              "multiplier": 1,
+              "flatOffset": 1
+            },
+            "type": "insight",
+            "condition": {
+              "targetTagsAny": ["type:undead"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

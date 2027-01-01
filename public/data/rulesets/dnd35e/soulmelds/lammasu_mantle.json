@@ -1,0 +1,82 @@
+{
+  "lammasu_mantle": {
+    "id": "lammasu_mantle",
+    "name": "Lammasu Mantle",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "arms", "shoulders"],
+    "alignmentDescriptors": ["good"],
+    "description": "Golden winged mantle of radiant incarnum settles over you, granting a +2 deflection bonus to AC against evil creatures (+1 per invested essentia). Bound to Arms, projects a magic circle against evil; bound to Shoulders, grants a fly speed; bound to Totem, grants natural armor and Pounce (Magic of Incarnum p. 76).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_lammasu_mantle",
+      "name": "Lammasu Mantle",
+      "category": "su",
+      "description": "+2 deflection bonus to AC against evil creatures (+1 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "lammasu_mantle_ac_vs_evil",
+          "target": "ac",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "lammasu_mantle",
+            "multiplier": 1,
+            "flatOffset": 2
+          },
+          "type": "deflection",
+          "condition": {
+            "targetTagsAny": ["alignment:evil"]
+          }
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "arms": {
+        "description": "Projects a Magic Circle against Evil and grants +2 resistance bonus on saving throws against evil creatures (Magic of Incarnum p. 76).",
+        "grantedTags": ["trait:magic_circle_against_evil"],
+        "modifiers": [
+          {
+            "id": "lammasu_arms_saves_vs_evil",
+            "target": "saves",
+            "value": 2,
+            "type": "resistance",
+            "condition": {
+              "targetTagsAny": ["alignment:evil"]
+            }
+          }
+        ]
+      },
+      "shoulders": {
+        "description": "Grants feathery golden wings with a fly speed of 30 ft (+10 ft per invested essentia).",
+        "modifiers": [
+          {
+            "id": "lammasu_shoulders_fly",
+            "target": "speed:fly",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "lammasu_mantle",
+              "multiplier": 10,
+              "flatOffset": 30
+            },
+            "type": "enhancement"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants +2 natural armor to AC and Pounce on charges.",
+        "grantedTags": ["trait:pounce"],
+        "modifiers": [
+          {
+            "id": "lammasu_totem_na",
+            "target": "ac",
+            "value": 2,
+            "type": "natural_armor"
+          }
+        ]
+      }
+    }
+  }
+}

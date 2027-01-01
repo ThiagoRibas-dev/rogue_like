@@ -1,0 +1,63 @@
+{
+  "flame_cincture": {
+    "id": "flame_cincture",
+    "name": "Flame Cincture",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["waist"],
+    "alignmentDescriptors": [],
+    "description": "Grants fire resistance 10 (+5 per invested essentia). Bound to the Waist chakra, lets you release absorbed fire energy in a retaliatory burst (Magic of Incarnum p. 66).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_flame_cincture",
+      "name": "Flame Cincture",
+      "category": "su",
+      "description": "Fire resistance 10 (+5 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "flame_cincture_fire_res",
+          "target": "energy_resistance:fire",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "flame_cincture",
+            "multiplier": 5,
+            "flatOffset": 10
+          },
+          "type": "untyped"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "flame_cincture_release",
+        "name": "Flame Cincture Burst",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "rangeFt": 0,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 10,
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "waist",
+        "description": "Release stored flame in a 10-ft burst dealing 2d6 fire damage to nearby foes (Reflex half; Waist bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "flame_cincture_burst_dmg",
+            "type": "damage",
+            "targetRole": "area_occupant",
+            "dice": "2d6",
+            "damageType": "fire"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "waist": {
+        "description": "Unlocks Flame Cincture Burst to release absorbed heat in a 10-ft fire explosion."
+      }
+    }
+  }
+}

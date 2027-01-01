@@ -1,0 +1,82 @@
+{
+  "basilisk_mask": {
+    "id": "basilisk_mask",
+    "name": "Basilisk Mask",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "brow"],
+    "alignmentDescriptors": [],
+    "description": "Incarnum forms an eight-eyed reptilian cowl over your brow, granting low-light vision and darkvision 30 ft (+30 ft per invested essentia). Bound to Brow, grants immunity to gaze attacks and petrification; bound to Totem, grants a petrifying gaze attack (Magic of Incarnum p. 59).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_basilisk_mask",
+      "name": "Basilisk Mask",
+      "category": "su",
+      "description": "Low-light vision and darkvision 30 ft (+30 ft per invested essentia).",
+      "grantedTags": ["trait:low_light_vision", "trait:darkvision"],
+      "modifiers": [
+        {
+          "id": "basilisk_mask_darkvision",
+          "target": "sense_range:darkvision",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "basilisk_mask",
+            "multiplier": 30,
+            "flatOffset": 30
+          },
+          "type": "untyped"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "petrifying_gaze",
+        "name": "Petrifying Gaze",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "1 round",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "totem",
+        "description": "Focus your gaze on a foe within 30 ft; on a failed Fortitude save, the target is petrified for 1 round.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "basilisk_petrify",
+            "targetRole": "primary_target",
+            "conditionId": "petrified",
+            "duration": "1 round"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Unlocks a petrifying gaze attack as a standard action (30 ft, Fortitude negates, 1 round)."
+      },
+      "brow": {
+        "description": "Grants immunity to gaze attacks and a +2 insight bonus on Spot checks and Fortitude saves against petrification (Magic of Incarnum p. 59).",
+        "immunities": ["gaze_attacks"],
+        "grantedTags": ["immune:gaze_attacks"],
+        "modifiers": [
+          {
+            "id": "basilisk_brow_spot",
+            "target": "skill:spot",
+            "value": 2,
+            "type": "insight"
+          },
+          {
+            "id": "basilisk_brow_fort",
+            "target": "save_fort",
+            "value": 2,
+            "type": "insight"
+          }
+        ]
+      }
+    }
+  }
+}

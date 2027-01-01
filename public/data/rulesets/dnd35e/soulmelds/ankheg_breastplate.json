@@ -1,0 +1,131 @@
+{
+  "ankheg_breastplate": {
+    "id": "ankheg_breastplate",
+    "name": "Ankheg Breastplate",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "throat", "heart"],
+    "alignmentDescriptors": [],
+    "description": "Incarnum forms a chitinous breastplate around your torso, granting a +2 armor bonus to AC (+1 per invested essentia). Bound to Throat, grants an acid spit attack; bound to Heart, grants tremorsense and acid resistance; bound to Totem, grants a secondary bite natural attack (Magic of Incarnum p. 58).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_ankheg_breastplate",
+      "name": "Ankheg Breastplate",
+      "category": "su",
+      "description": "+2 armor bonus to AC (+1 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "ankheg_breastplate_ac",
+          "target": "ac",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "ankheg_breastplate",
+            "multiplier": 1,
+            "flatOffset": 2
+          },
+          "type": "armor"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "ankheg_acid_spit",
+        "name": "Ankheg Acid Spit",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "throat",
+        "description": "Spit a line of caustic acid dealing 2d6 acid damage (Reflex half).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "ankheg_acid_spit_dmg",
+            "targetRole": "primary_target",
+            "dice": "2d6",
+            "damageType": "acid"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Grants a secondary bite natural attack dealing 1d6 piercing damage (+1 enhancement per invested essentia).",
+        "grantedNaturalWeapons": [
+          {
+            "id": "ankheg_bite",
+            "name": "Ankheg Bite",
+            "naturalType": "bite",
+            "count": 1,
+            "isPrimary": false,
+            "damageDice": "1d6",
+            "damageType": "piercing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "ankheg_mandible"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "ankheg_bite_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "ankheg_breastplate",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:ankheg_bite"]
+            }
+          },
+          {
+            "id": "ankheg_bite_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "ankheg_breastplate",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:ankheg_bite"]
+            }
+          }
+        ]
+      },
+      "throat": {
+        "description": "Unlocks the Ankheg Acid Spit supernatural breath-like attack (30 ft, 2d6 acid, Reflex half)."
+      },
+      "heart": {
+        "description": "Grants tremorsense 30 ft and acid resistance 10 (Magic of Incarnum p. 58).",
+        "grantedTags": ["trait:tremorsense"],
+        "modifiers": [
+          {
+            "id": "ankheg_heart_tremorsense",
+            "target": "sense_range:tremorsense",
+            "value": 30,
+            "type": "untyped"
+          },
+          {
+            "id": "ankheg_heart_acid_res",
+            "target": "energy_resistance:acid",
+            "value": 10,
+            "type": "untyped"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "bluesteel_bracers": {
+    "id": "bluesteel_bracers",
+    "name": "Bluesteel Bracers",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["arms"],
+    "alignmentDescriptors": [],
+    "description": "Grants a +2 insight bonus on initiative checks and +1 insight bonus on weapon damage rolls per invested essentia. Bound to the Arms chakra, extends tactical battle bonuses to nearby allies (Magic of Incarnum p. 61).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_bluesteel_bracers",
+      "name": "Bluesteel Bracers",
+      "category": "su",
+      "description": "+2 insight on Initiative and +1 insight on damage per invested essentia.",
+      "modifiers": [
+        {
+          "id": "bluesteel_bracers_init",
+          "target": "initiative",
+          "value": 2,
+          "type": "insight"
+        },
+        {
+          "id": "bluesteel_bracers_dmg",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "bluesteel_bracers",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "bluesteel_battle_call",
+        "name": "Bluesteel Battle Call",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "rangeFt": 30,
+        "targetScope": "area_allies",
+        "areaRadiusFt": 30,
+        "duration": "1 round",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "arms",
+        "description": "Grants allies within 30 ft a +2 insight bonus on initiative and damage rolls for 1 round (Arms bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "bluesteel_ally_buff",
+            "type": "stat_bundle",
+            "targetRole": "area_occupant",
+            "effectBundle": {
+              "bundleId": "bluesteel_ally_buff_bundle",
+              "name": "Bluesteel Battle Call",
+              "category": "su",
+              "modifiers": [
+                {
+                  "id": "bluesteel_ally_init",
+                  "target": "initiative",
+                  "value": 2,
+                  "type": "insight"
+                },
+                {
+                  "id": "bluesteel_ally_dmg",
+                  "target": "damage",
+                  "value": 2,
+                  "type": "insight"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "arms": {
+        "description": "Grants +1 insight bonus on Initiative per invested essentia and unlocks Bluesteel Battle Call.",
+        "modifiers": [
+          {
+            "id": "bluesteel_arms_init",
+            "target": "initiative",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "bluesteel_bracers",
+              "multiplier": 1,
+              "flatOffset": 2
+            },
+            "type": "insight"
+          }
+        ]
+      }
+    }
+  }
+}

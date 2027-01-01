@@ -49,7 +49,8 @@ export function collectActiveClassFeaturesAndPools(
   featRegistry?: Readonly<Record<string, DnD35FeatDefinition>>,
   totalHdOverride?: number,
   classFeatureSelections: ReadonlyArray<string> = [],
-  classFeatureChoiceValues?: Readonly<Record<string, string>>
+  classFeatureChoiceValues?: Readonly<Record<string, string>>,
+  alignment?: string | undefined
 ): AggregatedClassFeaturesAndPools {
   const grantedTags = new Set<string>();
   const hasLiterateClass = tracks.some((t) => {
@@ -107,6 +108,11 @@ export function collectActiveClassFeaturesAndPools(
       }
       for (const tag of detail?.grantedTags ?? []) {
         grantedTags.add(tag);
+      }
+      if (alignment && detail?.grantedTagsByAlignment?.[alignment]) {
+        for (const tag of detail.grantedTagsByAlignment[alignment] ?? []) {
+          grantedTags.add(tag);
+        }
       }
 
       const poolContrib = detail?.scalingPoolContribution;

@@ -490,7 +490,9 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     bonusHpDicePerTarget: z.string().optional(),
     bonusHpConMultiplier: z.number().int().nonnegative().optional(),
     saveReplacementSkillId: z.string().optional(),
-    saveReplacementEffectTagsAny: z.array(z.string()).optional()
+    saveReplacementEffectTagsAny: z.array(z.string()).optional(),
+    grantedTags: z.array(z.string()).default([]),
+    grantedTagsByAlignment: z.record(z.string(), z.array(z.string())).optional()
   }),
   z.object({
     kind: z.literal('self_heal'),
@@ -804,7 +806,14 @@ export const DnD35PoolActionDescriptorSchema = z.discriminatedUnion('kind', [
     kind: z.literal('essentia_capacity_override'),
     durationRounds: z.number().int().positive().default(1),
     requiresPsionicFocus: z.boolean().default(true),
-    targetReceptacleFilter: z.enum(['any_unlocked', 'feat_only', 'soulmeld_only']).default('any_unlocked')
+    targetReceptacleFilter: z
+      .enum(['any_unlocked', 'feat_only', 'soulmeld_only', 'all_soulmelds'])
+      .default('any_unlocked')
+  }),
+  z.object({
+    kind: z.literal('rebind_chakra_soulmeld'),
+    chakraId: z.string().min(1).default('totem'),
+    actionCost: z.enum(['full_round', 'standard', 'move', 'swift']).default('full_round')
   }),
   z.object({
     kind: z.literal('manifest_weapon_action'),
@@ -2070,6 +2079,7 @@ export const DnD35EffectBundleSchema = z.object({
   mountModifiers: z.array(DnD35DeclarativeModifierSchema).default([]),
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
   grantedTags: z.array(z.string()).default([]),
+  grantedTagsByAlignment: z.record(z.string(), z.array(z.string())).optional(),
   grantedLanguages: z.array(z.string()).default([]),
   grantedFeats: z.array(z.string()).default([]),
   virtualFeatGrants: z.array(DnD35FeatGrantDescriptorSchema).default([]),
@@ -2157,6 +2167,7 @@ export const DnD35ClassFeatureDetailSchema = z.object({
   ruleOverrides: z.array(DnD35RuleOverrideEntrySchema).default([]),
   classLevelStackingOverrides: z.array(DnD35ClassLevelStackingOverrideSchema).default([]),
   grantedTags: z.array(z.string()).default([]),
+  grantedTagsByAlignment: z.record(z.string(), z.array(z.string())).optional(),
   grantedLanguages: z.array(z.string()).default([]),
   ageCategoryProjection: z
     .object({

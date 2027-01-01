@@ -1,0 +1,148 @@
+{
+  "rilkan": {
+    "id": "rilkan",
+    "name": "Rilkan",
+    "sourceOrigin": "srd",
+    "isPlayableRace": true,
+    "creatureType": "humanoid",
+    "subtypes": [
+      "reptilian",
+      "incarnum"
+    ],
+    "size": "medium",
+    "baseLandSpeedFt": 30,
+    "unencumberedSpeedInHeavyArmor": false,
+    "abilityAdjustments": {
+      "str": -2,
+      "dex": 2,
+      "con": 0,
+      "int": 0,
+      "wis": 0,
+      "cha": 0
+    },
+    "rhdProgression": {
+      "baseHdCount": 0,
+      "tiers": []
+    },
+    "defaultClassLevels": [],
+    "levelAdjustment": 0,
+    "favoredClass": "incarnate",
+    "bonusFeatAtFirstLevel": false,
+    "extraSkillPointsFirstLevel": 0,
+    "extraSkillPointsPerLevel": 0,
+    "essentiaPoolBonus": 1,
+    "energyResistances": {},
+    "immunities": [],
+    "vulnerabilities": [],
+    "conditionalModifiers": [],
+    "traitBundles": [
+      {
+        "bundleId": "rilkan_knowledgeable",
+        "name": "Rilkan Knowledge & Draconic Lore",
+        "category": "ex",
+        "usageMode": "passive",
+        "description": "Speak Draconic, attempt all Knowledge checks untrained, and gain a +2 racial bonus on Bluff, Diplomacy, and Knowledge checks (Magic of Incarnum p. 13).",
+        "grantedTags": [
+          "subtype:incarnum"
+        ],
+        "modifiers": [
+          {
+            "id": "rilkan_bluff_bonus",
+            "target": "skill:bluff",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_diplomacy_bonus",
+            "target": "skill:diplomacy",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_arcana_bonus",
+            "target": "skill:knowledge_arcana",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_architecture_bonus",
+            "target": "skill:knowledge_architecture",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_dungeoneering_bonus",
+            "target": "skill:knowledge_dungeoneering",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_geography_bonus",
+            "target": "skill:knowledge_geography",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_history_bonus",
+            "target": "skill:knowledge_history",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_local_bonus",
+            "target": "skill:knowledge_local",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_nature_bonus",
+            "target": "skill:knowledge_nature",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_nobility_bonus",
+            "target": "skill:knowledge_nobility",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_planes_bonus",
+            "target": "skill:knowledge_planes",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_psionics_bonus",
+            "target": "skill:knowledge_psionics",
+            "value": 2,
+            "type": "racial"
+          },
+          {
+            "id": "rilkan_knowledge_religion_bonus",
+            "target": "skill:knowledge_religion",
+            "value": 2,
+            "type": "racial"
+          }
+        ],
+        "ruleOverrides": [
+          {
+            "id": "rilkan_untrained_knowledge",
+            "ruleKey": "allow_untrained_skill_prefixes",
+            "value": "knowledge_"
+          }
+        ]
+      }
+    ],
+    "weaponFamiliarityIds": [],
+    "automaticLanguages": [
+      "common",
+      "draconic"
+    ],
+    "naturalWeapons": [],
+    "feats": [],
+    "skillRanks": {},
+    "hasPounce": false,
+    "singleActionsOnly": false
+  }
+}

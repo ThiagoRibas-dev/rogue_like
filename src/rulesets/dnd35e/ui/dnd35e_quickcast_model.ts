@@ -518,7 +518,13 @@ export function buildDnD35eQuickcastModel(
       const allocatedPoints = essentiaPool?.allocations[meldId] ?? 0;
       const capacity =
         essentiaPool?.capacityByReceptacle[meldId] ??
-        resolveSoulmeldEssentiaCapacity(meldId, incarnumSummary, dndData.boundSoulmelds);
+        resolveSoulmeldEssentiaCapacity(
+          meldId,
+          incarnumSummary,
+          dndData.boundSoulmelds,
+          dndData.statModifiers,
+          meldDef?.classLists
+        );
 
       let teleportAction: QuickcastIncarnumTeleportAction | undefined;
       if (meldDef?.teleportAbility) {

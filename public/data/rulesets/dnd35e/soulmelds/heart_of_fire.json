@@ -1,0 +1,86 @@
+{
+  "heart_of_fire": {
+    "id": "heart_of_fire",
+    "name": "Heart of Fire",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "waist", "heart"],
+    "alignmentDescriptors": [],
+    "description": "Molten orange incarnum swirls in your chest, granting fire resistance 5 (+5 per invested essentia) and a +1 insight bonus on attacks against cold creatures (+1 per essentia). Bound to Totem, infuses natural attacks with fire damage; bound to Waist, grants evasion and Reflex bonuses; bound to Heart, grants immunity to fire (Magic of Incarnum p. 69).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_heart_of_fire",
+      "name": "Heart of Fire",
+      "category": "su",
+      "description": "Fire resistance 5 (+5/essentia) and +1 insight attack vs cold creatures (+1/essentia).",
+      "grantedTags": ["trait:heat_endurance"],
+      "modifiers": [
+        {
+          "id": "heart_of_fire_res",
+          "target": "energy_resistance:fire",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "heart_of_fire",
+            "multiplier": 5,
+            "flatOffset": 5
+          },
+          "type": "untyped"
+        },
+        {
+          "id": "heart_of_fire_vs_cold_atk",
+          "target": "attack",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "heart_of_fire",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "insight",
+          "condition": {
+            "targetTagsAny": ["subtype:cold"]
+          }
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Infuses melee and natural weapon attacks with blazing heat (+2 untyped damage per invested essentia).",
+        "modifiers": [
+          {
+            "id": "heart_of_fire_totem_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "heart_of_fire",
+              "multiplier": 2,
+              "flatOffset": 2
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "waist": {
+        "description": "Grants Evasion and a +2 competence bonus on Reflex saves.",
+        "grantedTags": ["feature:evasion"],
+        "modifiers": [
+          {
+            "id": "heart_of_fire_waist_ref",
+            "target": "save_ref",
+            "value": 2,
+            "type": "competence"
+          }
+        ]
+      },
+      "heart": {
+        "description": "Grants immunity to fire (Magic of Incarnum p. 69).",
+        "immunities": ["fire"],
+        "grantedTags": ["immune:fire"]
+      }
+    }
+  }
+}

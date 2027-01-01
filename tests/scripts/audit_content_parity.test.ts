@@ -50,11 +50,11 @@ function makeSampleDrift(overrides: Partial<CampaignDriftEntry> = {}): CampaignD
 describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
   const audit = runContentParityAudit(REPO_ROOT);
 
-  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (2,245 JSON files), and all 5 campaigns', () => {
+  test('scans all 21 D&D 3.5e subdirectories, 12 top-level files (2,322 JSON files), and all 5 campaigns', () => {
     expect(audit.baseline.schemaVersion).toBe(1);
     expect(audit.baseline.rulesetDirCount).toBe(21);
     expect(audit.baseline.rulesetTopLevelCount).toBe(12);
-    expect(audit.baseline.rulesetFilesScanned).toBe(2245);
+    expect(audit.baseline.rulesetFilesScanned).toBe(2322);
     expect(audit.baseline.campaignsScanned).toEqual([
       'default',
       'dnd35e-crypt',
@@ -109,16 +109,16 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
   });
 
   test('negative calibration: detects real live prose-only, dead tags, prefix drift, and campaign drift anomalies', () => {
-    const soulbornIncarnumDefense = audit.baseline.findings.find(
+    const soulknifeBladewind = audit.baseline.findings.find(
       (f) =>
         f.registry === 'classes' &&
-        f.entryId === 'soulborn' &&
-        f.subKey === 'incarnum_defense' &&
+        f.entryId === 'soulknife' &&
+        f.subKey === 'bladewind' &&
         f.code === 'prose_only_feature'
     );
-    expect(soulbornIncarnumDefense?.milestone).toBe('M238');
-    expect(soulbornIncarnumDefense?.classification).toBe('prose-only');
-    expect(soulbornIncarnumDefense?.confidence).toBe('high');
+    expect(soulknifeBladewind?.milestone).toBe('M238');
+    expect(soulknifeBladewind?.classification).toBe('prose-only');
+    expect(soulknifeBladewind?.confidence).toBe('high');
 
     const deadTags = audit.baseline.findings.filter((f) => f.code === 'dead_tag_no_src_consumer');
     expect(deadTags).toEqual([]);
@@ -169,7 +169,7 @@ describe('Milestone 235 — Content-Parity Scanner & Baseline Report', () => {
 });
 
 describe('Milestone 252 — Permanent Content-Parity Gate & Allowlist', () => {
-  test('live repository passes the permanent gate with 0 blocking findings, 56 allowlisted, 0 stale', () => {
+  test('live repository passes the permanent gate with 0 blocking findings, 48 allowlisted, 0 stale', () => {
     const audit = runContentParityAudit(REPO_ROOT);
     expect(audit.gate.passed).toBe(true);
     expect(audit.gate.schemaErrors).toEqual([]);
@@ -178,8 +178,8 @@ describe('Milestone 252 — Permanent Content-Parity Gate & Allowlist', () => {
     expect(audit.gate.staleAllowlistEntries).toEqual([]);
     expect(audit.gate.blockingFindings).toEqual([]);
     expect(audit.gate.blockingDrift).toEqual([]);
-    expect(audit.gate.allowlistedFindings.length).toBe(56);
-    expect(audit.baseline.allowlistedFindingsCount).toBe(56);
+    expect(audit.gate.allowlistedFindings.length).toBe(48);
+    expect(audit.baseline.allowlistedFindingsCount).toBe(48);
     expect(audit.baseline.blockingFindingsCount).toBe(0);
     expect(audit.baseline.blockingCampaignDriftCount).toBe(0);
 

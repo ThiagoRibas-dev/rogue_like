@@ -45,6 +45,7 @@ import {
   opposedSocialAttackUnit,
   performRitualUnit,
   proximitySenseSweepUnit,
+  rebindChakraSoulmeldUnit,
   recoverSingleManeuverUnit,
   reshapeSoulmeldUnit,
   senseOverlayUnit
@@ -90,6 +91,7 @@ export const POOL_ACTION_UNITS: { readonly [K in PoolActionKind]: PoolActionUnit
   proximity_sense_sweep: proximitySenseSweepUnit,
   modify_taint: modifyTaintUnit,
   essentia_capacity_override: essentiaCapacityOverrideUnit,
+  rebind_chakra_soulmeld: rebindChakraSoulmeldUnit,
   manifest_weapon_action: manifestWeaponActionUnit,
   reshape_soulmeld: reshapeSoulmeldUnit,
   perform_ritual: performRitualUnit,

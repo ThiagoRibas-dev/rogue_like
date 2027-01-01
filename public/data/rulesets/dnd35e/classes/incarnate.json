@@ -182,13 +182,29 @@
         "id": "expanded_soulmeld_capacity_1",
         "name": "Expanded Soulmeld Capacity +1",
         "category": "ex",
-        "description": "Increase essentia capacity of your incarnate soulmelds by +1."
+        "description": "Increase essentia capacity of your incarnate soulmelds by +1.",
+        "modifiers": [
+          {
+            "id": "inc_cap_1",
+            "target": "essentia_capacity:list:incarnate",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
       },
       "expanded_soulmeld_capacity_2": {
         "id": "expanded_soulmeld_capacity_2",
         "name": "Expanded Soulmeld Capacity +2",
         "category": "ex",
-        "description": "Increase essentia capacity of your incarnate soulmelds by +2."
+        "description": "Increase essentia capacity of your incarnate soulmelds by +2.",
+        "modifiers": [
+          {
+            "id": "inc_cap_2",
+            "target": "essentia_capacity:list:incarnate",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
       },
       "rapid_meldshaping": {
         "id": "rapid_meldshaping",
@@ -218,7 +234,13 @@
             "20": 3
           },
           "refreshCycle": "rest_8h",
-          "actionCost": "full_round"
+          "actionCost": "full_round",
+          "poolAction": {
+            "kind": "reshape_soulmeld",
+            "actionCost": "full_round",
+            "provokesAoO": true,
+            "blocksChakraBindUntilRest": true
+          }
         }
       },
       "share_incarnum_radiance": {
@@ -231,7 +253,20 @@
         "id": "perfect_meldshaper",
         "name": "Perfect Meldshaper",
         "category": "su",
-        "description": "Once per day treat all soulmelds as invested at maximum capacity."
+        "usageMode": "activated",
+        "description": "Once per day treat all soulmelds as invested at maximum capacity.",
+        "resourcePool": {
+          "poolId": "perfect_meldshaper",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "essentia_capacity_override",
+            "durationRounds": 1,
+            "requiresPsionicFocus": false,
+            "targetReceptacleFilter": "all_soulmelds"
+          }
+        }
       },
       "true_incarnation": {
         "id": "true_incarnation",

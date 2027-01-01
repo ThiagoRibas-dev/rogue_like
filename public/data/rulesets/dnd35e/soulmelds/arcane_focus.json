@@ -1,0 +1,83 @@
+{
+  "arcane_focus": {
+    "id": "arcane_focus",
+    "name": "Arcane Focus",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["throat"],
+    "alignmentDescriptors": [],
+    "description": "Increases the damage dealt by your arcane spells by +1 (+1 per invested essentia). Bound to the Throat chakra, increases arcane spell save DCs and can daze foes struck by your spells (Magic of Incarnum p. 58).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_arcane_focus",
+      "name": "Arcane Focus",
+      "category": "su",
+      "description": "+1 arcane spell damage (+1 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "arcane_focus_spell_damage",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "arcane_focus",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "untyped",
+          "condition": {
+            "effectTagsAll": ["spell", "tradition:arcane"]
+          }
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "arcane_focus_daze",
+        "name": "Arcane Focus Daze",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "1 round",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "throat",
+        "description": "A creature damaged by your arcane magic must succeed on a Fortitude save or be dazed for 1 round (Throat bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "arcane_focus_daze_unit",
+            "type": "condition",
+            "targetRole": "primary_target",
+            "conditionId": "dazed",
+            "duration": "1 round"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "throat": {
+        "description": "Increases arcane spell save DC by +1 per invested essentia and unlocks Arcane Focus Daze.",
+        "modifiers": [
+          {
+            "id": "arcane_focus_throat_dc",
+            "target": "spell_dc",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "arcane_focus",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "insight",
+            "condition": {
+              "effectTagsAll": ["tradition:arcane"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

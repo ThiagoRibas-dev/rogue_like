@@ -1,0 +1,94 @@
+{
+  "necrocarnum_shroud": {
+    "id": "necrocarnum_shroud",
+    "name": "Necrocarnum Shroud",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["waist", "soul"],
+    "alignmentDescriptors": ["evil"],
+    "description": "Faintly glowing black necrocarnum billows around you, granting a +2 profane bonus on Intimidate checks (+2 per invested essentia) and +1 profane bonus on attack and damage rolls when feeding on nearby suffering. Bound to Waist, projects a frightening aura; bound to Soul, grants immunity to energy drain, ability drain, and death effects (Magic of Incarnum p. 80).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_necrocarnum_shroud",
+      "name": "Necrocarnum Shroud",
+      "category": "su",
+      "description": "+2 profane bonus on Intimidate (+2/essentia) and +1 profane bonus on attack and damage rolls (+1/essentia).",
+      "modifiers": [
+        {
+          "id": "necrocarnum_shroud_intimidate",
+          "target": "skill:intimidate",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_shroud",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "profane"
+        },
+        {
+          "id": "necrocarnum_shroud_atk",
+          "target": "attack",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_shroud",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "profane"
+        },
+        {
+          "id": "necrocarnum_shroud_dmg",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_shroud",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "profane"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "necrocarnum_shroud_dread",
+        "name": "Necrocarnum Shroud Dread Pulse",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 15,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 15,
+        "duration": "3 rounds",
+        "saveType": "will",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "waist",
+        "description": "Pulse necrocarnum dread within 15 ft; living enemies that fail a Will save become shaken.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "necrocarnum_shroud_shaken",
+            "targetRole": "area_occupant",
+            "conditionId": "shaken",
+            "duration": "3 rounds"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "waist": {
+        "description": "Unlocks Necrocarnum Shroud Dread Pulse (15-ft radius, Will negates shaken)."
+      },
+      "soul": {
+        "description": "Grants immunity to energy drain, ability drain, and death effects (Magic of Incarnum p. 80).",
+        "immunities": ["energy_drain", "ability_drain", "death_effects"],
+        "grantedTags": ["immune:energy_drain", "immune:ability_drain", "immune:death_effects"]
+      }
+    }
+  }
+}

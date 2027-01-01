@@ -1,0 +1,84 @@
+{
+  "mantle_of_flame": {
+    "id": "mantle_of_flame",
+    "name": "Mantle of Flame",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["shoulders"],
+    "alignmentDescriptors": [],
+    "description": "Surrounds you in a fiery mantle that deals 1d6 fire damage (+1d6 per invested essentia) to any creature striking you in melee. Bound to the Shoulders chakra, doubles the retaliatory fire damage (Magic of Incarnum p. 78).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_mantle_of_flame",
+      "name": "Mantle of Flame",
+      "category": "su",
+      "description": "Wreathes you in retaliatory flame.",
+      "modifiers": []
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "mantle_of_flame_cloak",
+        "name": "Mantle of Flame Aura",
+        "abilityType": "su",
+        "actionCost": "free",
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "10 minutes",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Activate fiery aura dealing 1d6 fire damage to adjacent melee attackers.",
+        "spellEffectUnits": [
+          {
+            "unitId": "mantle_flame_retaliation",
+            "type": "retaliation_rider",
+            "targetRole": "caster",
+            "triggerCondition": "melee_adjacent",
+            "dice": "1d6",
+            "damageType": "fire",
+            "bypassesDr": false,
+            "maxUsesPerRound": 4
+          }
+        ]
+      },
+      {
+        "abilityId": "mantle_of_flame_bound",
+        "name": "Blazing Mantle Aura",
+        "abilityType": "su",
+        "actionCost": "free",
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "10 minutes",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "shoulders",
+        "description": "Activate intensified fiery aura dealing 2d6 fire damage to adjacent melee attackers (Shoulders bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "mantle_flame_bound_retaliation",
+            "type": "retaliation_rider",
+            "targetRole": "caster",
+            "triggerCondition": "melee_adjacent",
+            "dice": "2d6",
+            "damageType": "fire",
+            "bypassesDr": false,
+            "maxUsesPerRound": 4
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "shoulders": {
+        "description": "Doubles Mantle of Flame retaliatory fire damage and grants fire resistance 10.",
+        "modifiers": [
+          {
+            "id": "mantle_of_flame_fire_res",
+            "target": "energy_resistance:fire",
+            "value": 10,
+            "type": "untyped"
+          }
+        ]
+      }
+    }
+  }
+}

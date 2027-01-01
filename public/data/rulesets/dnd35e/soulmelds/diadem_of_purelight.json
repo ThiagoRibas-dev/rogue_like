@@ -1,0 +1,67 @@
+{
+  "diadem_of_purelight": {
+    "id": "diadem_of_purelight",
+    "name": "Diadem of Purelight",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["crown", "brow"],
+    "alignmentDescriptors": [],
+    "description": "Sheds bright illumination that suppresses darkness concealment. Bound to the Crown chakra, grants immunity to blindness; bound to the Brow chakra, sharpens vision to pierce concealment and boost Spot (Magic of Incarnum p. 63).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_diadem_of_purelight",
+      "name": "Diadem of Purelight",
+      "category": "su",
+      "description": "Sheds bright light and suppresses darkness concealment.",
+      "grantedTags": ["trait:nimbus_of_light"],
+      "ruleOverrides": [
+        {
+          "id": "diadem_suppress_darkness",
+          "ruleKey": "suppress_target_darkness_concealment",
+          "value": true
+        },
+        {
+          "id": "diadem_light_mult",
+          "ruleKey": "light_illumination_multiplier",
+          "value": 2
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Grants immunity to blindness and dazzling effects.",
+        "immunities": ["blindness"],
+        "grantedTags": ["immune:blindness"]
+      },
+      "brow": {
+        "description": "Grants +4 insight bonus on Spot checks (+2 per essentia) and pierces natural and magical concealment.",
+        "modifiers": [
+          {
+            "id": "diadem_brow_spot",
+            "target": "skill:spot",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "diadem_of_purelight",
+              "multiplier": 2,
+              "flatOffset": 4
+            },
+            "type": "insight"
+          }
+        ],
+        "ruleOverrides": [
+          {
+            "id": "diadem_brow_pierce_magic",
+            "ruleKey": "pierce_magical_concealment",
+            "value": true
+          },
+          {
+            "id": "diadem_brow_pierce_natural",
+            "ruleKey": "pierce_natural_concealment",
+            "value": true
+          }
+        ]
+      }
+    }
+  }
+}

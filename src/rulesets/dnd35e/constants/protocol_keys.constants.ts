@@ -651,7 +651,9 @@ export const DND35E_RULE_KEY = {
   CounterspellGrantSpellImmunity: 'counterspell_grant_spell_immunity',
   AutoSucceedPatronBinding: 'auto_succeed_patron_binding',
   RapidPactMaking: 'rapid_pact_making',
-  EternalBondage: 'eternal_bondage'
+  EternalBondage: 'eternal_bondage',
+  PerfectMeldshaperMaxEssentia: 'perfect_meldshaper_max_essentia',
+  TotemChakraBindUnlocked: 'totem_chakra_bind_unlocked'
 } as const;
 
 /** Canonical D&D 3.5e actor ground/terrain occupation semantic tags (`terrain:*`). */
@@ -691,12 +693,15 @@ export const DND35E_MANEUVER_KEY = {
 /** Canonical D&D 3.5e Magic of Incarnum pool, overlay, effect-prefix, and targeting constants. */
 export const DND35E_INCARNUM_KEY = {
   EssentiaPoolId: 'essentia',
+  EssentiaPoolStat: 'essentia_pool',
   OverlayPrefixChakra: 'chakra:',
   EffectPrefixSoulmeld: 'soulmeld:',
   VerbSoulmeldTeleport: 'soulmeld_teleport',
   FeatReceptaclePrefix: 'feat:',
   ClassReceptaclePrefix: 'class:',
   EssentiaCapacityStat: 'essentia_capacity',
+  EssentiaCapacityPrefix: 'essentia_capacity:',
+  EssentiaCapacityListPrefix: 'essentia_capacity:list:',
   MindBladeReceptacleId: 'class:mind_blade',
   MindBladeWeaponTag: 'weapon:mind_blade',
   PsychicStrikeStatusId: 'psychic_strike_charged'

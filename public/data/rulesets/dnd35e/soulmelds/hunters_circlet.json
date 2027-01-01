@@ -1,0 +1,78 @@
+{
+  "hunters_circlet": {
+    "id": "hunters_circlet",
+    "name": "Hunter's Circlet",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "crown"],
+    "alignmentDescriptors": [],
+    "description": "Incarnum forms a braided bronze circlet around your head, granting Track and a +2 competence bonus on Survival checks (+2 per invested essentia). Bound to Crown, sharpens Listen and Spot checks; bound to Totem, grants Scent 30 ft and an insight bonus on attacks (Magic of Incarnum p. 70).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_hunters_circlet",
+      "name": "Hunter's Circlet",
+      "category": "su",
+      "description": "Track and +2 competence bonus on Survival checks (+2 per invested essentia).",
+      "grantedTags": ["trait:track"],
+      "modifiers": [
+        {
+          "id": "hunters_circlet_survival",
+          "target": "skill:survival",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "hunters_circlet",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Grants Swift Tracker and +2 competence bonus on Listen and Spot checks (Magic of Incarnum p. 70).",
+        "grantedTags": ["trait:swift_tracker"],
+        "modifiers": [
+          {
+            "id": "hunters_circlet_crown_listen",
+            "target": "skill:listen",
+            "value": 2,
+            "type": "competence"
+          },
+          {
+            "id": "hunters_circlet_crown_spot",
+            "target": "skill:spot",
+            "value": 2,
+            "type": "competence"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants Scent (30 ft) and +1 insight bonus on attack rolls (+1 per invested essentia).",
+        "grantedTags": ["trait:scent"],
+        "modifiers": [
+          {
+            "id": "hunters_circlet_totem_scent",
+            "target": "sense_range:scent",
+            "value": 30,
+            "type": "untyped"
+          },
+          {
+            "id": "hunters_circlet_totem_atk",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "hunters_circlet",
+              "multiplier": 1,
+              "flatOffset": 1
+            },
+            "type": "insight"
+          }
+        ]
+      }
+    }
+  }
+}

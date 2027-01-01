@@ -176,7 +176,24 @@
         "id": "incarnum_defense",
         "name": "Incarnum Defense",
         "category": "su",
-        "description": "Gain an alignment-keyed immunity (fear for LG, paralysis for CG, exhaustion for LE, ability penalties for CE)."
+        "description": "Gain an alignment-keyed immunity (fear for LG, paralysis for CG, exhaustion for LE, ability penalties for CE).",
+        "grantedTags": [
+          "feature:incarnum_defense"
+        ],
+        "grantedTagsByAlignment": {
+          "LG": [
+            "immune:fear"
+          ],
+          "CG": [
+            "immune:paralysis"
+          ],
+          "LE": [
+            "immune:exhaustion"
+          ],
+          "CE": [
+            "immune:ability_penalty"
+          ]
+        }
       },
       "bonus_incarnum_feat": {
         "id": "bonus_incarnum_feat",
@@ -212,7 +229,31 @@
             "20": 3
           },
           "refreshCycle": "rest_8h",
-          "actionCost": "standard"
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "aoe_ally_buff",
+            "rangeFt": 5,
+            "includeSelf": false,
+            "statusId": "share_incarnum_defense_active",
+            "durationRounds": 10,
+            "grantedTags": [
+              "feature:share_incarnum_defense"
+            ],
+            "grantedTagsByAlignment": {
+              "LG": [
+                "immune:fear"
+              ],
+              "CG": [
+                "immune:paralysis"
+              ],
+              "LE": [
+                "immune:exhaustion"
+              ],
+              "CE": [
+                "immune:ability_penalty"
+              ]
+            }
+          }
         }
       },
       "timeless_body": {

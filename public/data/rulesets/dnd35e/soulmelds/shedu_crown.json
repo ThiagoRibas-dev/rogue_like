@@ -1,0 +1,100 @@
+{
+  "shedu_crown": {
+    "id": "shedu_crown",
+    "name": "Shedu Crown",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "crown"],
+    "alignmentDescriptors": [],
+    "description": "A horned bronze circlet of incarnum rests on your head, granting stability and a +2 insight bonus on saving throws against mind-affecting effects (+1 per invested essentia). Bound to Crown, grants telepathy and immunity to mind-affecting effects; bound to Totem, grants insight AC and a hoof/slam natural attack (Magic of Incarnum p. 86).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_shedu_crown",
+      "name": "Shedu Crown",
+      "category": "su",
+      "description": "Stability and +2 insight bonus on saves vs mind-affecting effects (+1 per invested essentia).",
+      "grantedTags": ["trait:stability"],
+      "modifiers": [
+        {
+          "id": "shedu_crown_mind_saves",
+          "target": "saves",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "shedu_crown",
+            "multiplier": 1,
+            "flatOffset": 2
+          },
+          "type": "insight",
+          "condition": {
+            "effectTagsAny": ["mind_affecting", "descriptor:mind_affecting", "school:enchantment"]
+          }
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Grants telepathy and immunity to mind-affecting spells and abilities (Magic of Incarnum p. 86).",
+        "immunities": ["mind_affecting"],
+        "grantedTags": ["trait:telepathy", "immune:mind_affecting"]
+      },
+      "totem": {
+        "description": "Grants +2 insight bonus to AC and a 1d6 secondary slam natural attack (+1 enhancement per invested essentia).",
+        "grantedNaturalWeapons": [
+          {
+            "id": "shedu_slam",
+            "name": "Shedu Slam",
+            "naturalType": "slam",
+            "count": 1,
+            "isPrimary": false,
+            "damageDice": "1d6",
+            "damageType": "bludgeoning",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "shedu_hoof"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "shedu_totem_ac",
+            "target": "ac",
+            "value": 2,
+            "type": "insight"
+          },
+          {
+            "id": "shedu_slam_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "shedu_crown",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:shedu_slam"]
+            }
+          },
+          {
+            "id": "shedu_slam_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "shedu_crown",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:shedu_slam"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

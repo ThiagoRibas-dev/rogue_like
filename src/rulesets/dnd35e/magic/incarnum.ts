@@ -6,7 +6,7 @@
  * reinvestment, and active soulmeld teleportation (*Blink Shirt*).
  */
 
-import { getComponent } from '../../../core/ecs/ecs_core.ts';
+import { addComponent, getComponent } from '../../../core/ecs/ecs_core.ts';
 import { CONSOLE_EFFECT_ID_PREFIX } from '../../../constants/protocol_keys.constants.ts';
 import { getTileDefAt, isInMapBounds } from '../../../map/map_accessor.ts';
 import { syncEquipmentSlotOverlayLocks } from '../../../systems/inventory/equipment_slots.ts';
@@ -20,6 +20,7 @@ import {
 } from '../../../systems/movement_displacement.ts';
 import { evaluateFootprintOccupancy, getEntitySpatialProfile } from '../../../systems/movement_footprint.ts';
 import {
+  getEffectiveAllocatedPoints,
   reallocatePoolPoints,
   removePointAllocationPool,
   syncPointAllocationPool
@@ -28,13 +29,21 @@ import type { EquipmentSlot } from '../../../types/campaign.types.ts';
 import {
   ComponentType,
   type PointAllocationComponent,
-  type PositionComponent
+  type PositionComponent,
+  type StatusEffectsComponent
 } from '../../../types/components.types.ts';
 import { type EntityId, type GameState } from '../../../types/game-state.types.ts';
 import { computeEffectiveAbilityScore } from '../abilities.ts';
 import { consumeActionCostFromBudget } from '../action_economy.ts';
+import { collectEquippedItemDAGContributions } from '../cartridge/dnd35e_equipped_item_dag.ts';
 import { DND35E_INCARNUM_KEY, DND35E_RULE_KEY, buildWeaponTag } from '../constants/protocol_keys.constants.ts';
 import { evaluateEffectBundle, parseParameterizedFeatId } from '../effect_bundle.ts';
+import { computeEffectiveSubsystemClassLevel } from '../progression/prestige_advancement.ts';
+import { resolveTypedModifiers } from '../modifiers/stacking_engine.ts';
+import { runValidatedAction } from '../../../systems/effects/action_transaction.ts';
+import { applyDeclarativeMagicEffects, hasValidDeclarativeMagicTarget } from './alternate_magic_helpers.ts';
+import { isEntityInAntimagicZone } from './antimagic_zone.ts';
+import { getCapabilityUnit } from '../modifiers/capability_units.ts';
 import { aggregateProgressionChassis } from '../progression.ts';
 import { evaluateSpatialCoverInState } from '../spatial/cover_senses.ts';
 import { FEET_PER_GRID_SQUARE } from '../spatial/grid_geometry.ts';
@@ -137,6 +146,8 @@ export interface ActorMeldshapingSummary {
   readonly baseEssentiaCapacity: number;
   readonly totalEssentia: number;
   readonly classShapedLimit: number;
+  readonly shapedLimitByClassList: Readonly<Record<string, number>>;
+  readonly meldshaperLevelByClassList: Readonly<Record<string, number>>;
   readonly featGrantedSoulmelds: ReadonlyArray<string>;
   readonly maxShapedSoulmelds: number;
   readonly maxChakraBinds: number;
@@ -147,12 +158,51 @@ export interface ActorMeldshapingSummary {
 }
 
 /**
+ * Returns `true` if any modifier in `statModifiers` targets Essentia pool size or Essentia capacity.
+ */
+export function hasIncarnumModifiers(statModifiers: ReadonlyArray<StatModifier> | undefined): boolean {
+  if (!statModifiers || statModifiers.length === 0) return false;
+  return statModifiers.some(
+    (m) =>
+      m.targetStat === DND35E_INCARNUM_KEY.EssentiaPoolStat ||
+      m.targetStat === DND35E_INCARNUM_KEY.EssentiaCapacityStat ||
+      m.targetStat.startsWith(DND35E_INCARNUM_KEY.EssentiaCapacityPrefix)
+  );
+}
+
+/**
+ * Lightweight guard returning `true` when an actor has active Incarnum state or modifiers
+ * that warrant a live `syncActorIncarnumState` pass (e.g., on turn start or status expiry).
+ */
+export function hasIncarnumStateOrModifiers(
+  state: GameState,
+  entityId: EntityId,
+  explicitData?: DnD35EntityData
+): boolean {
+  const pointComp = getComponent(state, entityId, ComponentType.PointAllocation) as
+    PointAllocationComponent | undefined;
+  if (pointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId] !== undefined) return true;
+  const dndData = explicitData ?? getDnD35EntityData(state, entityId);
+  if ((dndData.shapedSoulmelds?.length ?? 0) > 0) return true;
+  if (hasIncarnumModifiers(dndData.statModifiers)) return true;
+  const sysContent = getDnD35SystemContent(state.campaign);
+  if (!sysContent) return false;
+  if (dndData.raceId && (sysContent.races?.[dndData.raceId]?.essentiaPoolBonus ?? 0) > 0) return true;
+  const inAmf = isEntityInAntimagicZone(state, entityId);
+  if (inAmf) return false;
+  const itemContrib = collectEquippedItemDAGContributions(state, entityId, dndData.suppressedBundleIds ?? [], []);
+  return hasIncarnumModifiers(itemContrib.modifiers);
+}
+
+/**
  * Computes an actor's total meldshaping capacity, Essentia pool size, unlocked chakras,
  * chakra-specific capacity bonuses, and soulmelds unlocked via declarative `grantsSoulmeldSelection` feats.
+ * Honors declarative `essentia_pool` `StatModifier`s from spells, statuses, feats, and equipped items.
  */
 export function computeActorMeldshapingSummary(
   dndData: DnD35EntityData,
-  sysContent: DnD35SystemContent | null | undefined
+  sysContent: DnD35SystemContent | null | undefined,
+  extraStatModifiers?: ReadonlyArray<StatModifier> | undefined
 ): ActorMeldshapingSummary {
   const chassis = aggregateProgressionChassis(dndData.tracks, 0, dndData.levelAdjustment ?? 0);
   const totalHd = Math.max(1, chassis.totalHD);
@@ -160,9 +210,12 @@ export function computeActorMeldshapingSummary(
   const suppressedIds = dndData.suppressedBundleIds ?? [];
 
   let totalEssentia = 0;
-  let classShapedLimit = 0;
+  let rawClassShapedTotal = 0;
+  let maxAbilityCap = 0;
   let maxChakraBinds = 0;
   const eligibleClassLists: string[] = [];
+  const shapedLimitByClassList: Record<string, number> = {};
+  const meldshaperLevelByClassList: Record<string, number> = {};
   const unlockedChakrasSet = new Set<DnD35ChakraId>();
   const bonusCapacityByChakra: Partial<Record<DnD35ChakraId, number>> = {};
   const extraReceptacles: DnD35EssentiaReceptacleDescriptor[] = [];
@@ -195,21 +248,31 @@ export function computeActorMeldshapingSummary(
       const govRaw = dndData.abilityScores?.[mp.governingAbility];
       const govEff = govRaw ? computeEffectiveAbilityScore(govRaw) : 10;
       const abilityCap = govEff === null ? 0 : Math.max(0, govEff - MIN_MELDSHAPING_CON_OFFSET);
-      const matrixShaped = lookupNumericClassMatrix(mp.soulmeldsByClassLevel, track.levels);
+      const effLevels = sysContent.classes
+        ? computeEffectiveSubsystemClassLevel(dndData.tracks, cls, sysContent.classes, dndData.levelHistory, 'incarnum')
+        : track.levels;
+      const matrixShaped = lookupNumericClassMatrix(mp.soulmeldsByClassLevel, effLevels);
 
-      totalEssentia += lookupNumericClassMatrix(mp.essentiaByClassLevel, track.levels);
-      classShapedLimit += Math.min(matrixShaped, abilityCap);
-      maxChakraBinds += lookupNumericClassMatrix(mp.chakraBindsByClassLevel, track.levels);
+      totalEssentia += lookupNumericClassMatrix(mp.essentiaByClassLevel, effLevels);
+      rawClassShapedTotal += matrixShaped;
+      maxAbilityCap = Math.max(maxAbilityCap, abilityCap);
+      shapedLimitByClassList[mp.meldshaperListId] =
+        (shapedLimitByClassList[mp.meldshaperListId] ?? 0) + matrixShaped;
+      meldshaperLevelByClassList[mp.meldshaperListId] = Math.max(
+        meldshaperLevelByClassList[mp.meldshaperListId] ?? 0,
+        effLevels
+      );
+      maxChakraBinds += lookupNumericClassMatrix(mp.chakraBindsByClassLevel, effLevels);
 
       for (const [lvlStr, chList] of Object.entries(mp.unlockedChakrasByClassLevel)) {
         const lvl = Number(lvlStr);
-        if (!Number.isNaN(lvl) && lvl <= track.levels) {
+        if (!Number.isNaN(lvl) && lvl <= effLevels) {
           for (const ch of chList) unlockedChakrasSet.add(ch);
         }
       }
       for (const [lvlStr, capMap] of Object.entries(mp.bonusCapacityByChakraAtLevel)) {
         const lvl = Number(lvlStr);
-        if (!Number.isNaN(lvl) && lvl <= track.levels) {
+        if (!Number.isNaN(lvl) && lvl <= effLevels) {
           for (const [chKey, bonus] of Object.entries(capMap)) {
             const ch = chKey as DnD35ChakraId;
             if (bonus !== undefined) {
@@ -243,14 +306,26 @@ export function computeActorMeldshapingSummary(
       featGrantedSoulmelds.push(targetId);
     }
   }
+  const classShapedLimit = eligibleClassLists.length > 0 ? Math.min(rawClassShapedTotal, maxAbilityCap) : 0;
   const maxShapedSoulmelds = classShapedLimit + bonusShapedFromFeats;
   totalEssentia += maxShapedSoulmelds > 0 ? featEssentiaMeldshaper : featEssentiaNonMeldshaper;
+
+  const combinedStatModifiers: ReadonlyArray<StatModifier> =
+    extraStatModifiers && extraStatModifiers.length > 0
+      ? [...(dndData.statModifiers ?? []), ...extraStatModifiers]
+      : (dndData.statModifiers ?? []);
+  const essentiaPoolModDelta = resolveTypedModifiers(
+    combinedStatModifiers.filter((m) => m.targetStat === DND35E_INCARNUM_KEY.EssentiaPoolStat)
+  );
+  totalEssentia = Math.max(0, totalEssentia + essentiaPoolModDelta);
 
   return {
     totalHd,
     baseEssentiaCapacity,
     totalEssentia,
     classShapedLimit,
+    shapedLimitByClassList,
+    meldshaperLevelByClassList,
     featGrantedSoulmelds,
     maxShapedSoulmelds,
     maxChakraBinds,
@@ -262,21 +337,96 @@ export function computeActorMeldshapingSummary(
 }
 
 /**
+ * Resolves the actor's effective meldshaper level for a specific soulmeld (MoI p. 20, p. 40):
+ * - Uses the highest meldshaper level among the actor's classes whose class list includes `meldDef`.
+ * - Falls back to `floor(totalHd / 2)` (minimum 1) for feat-shaped soulmelds on non-meldshapers.
+ */
+export function resolveSoulmeldMeldshaperLevel(
+  meldDef: DnD35SoulmeldDefinition,
+  summary: ActorMeldshapingSummary
+): number {
+  let best = 0;
+  for (const listId of meldDef.classLists) {
+    const ml = summary.meldshaperLevelByClassList[listId] ?? 0;
+    if (ml > best) best = ml;
+  }
+  return best > 0 ? best : Math.max(1, Math.floor(summary.totalHd / 2));
+}
+
+/**
+ * Verifies that a set of shaped soulmeld IDs fits within per-class soulmeld slot quotas
+ * (MoI p. 20: multiclass meldshapers track shaped slots per class list, with overlap melds
+ * able to occupy a slot from any eligible class list; feat-granted melds do not consume class slots).
+ */
+export function canFitSoulmeldsWithinClassQuotas(
+  meldIds: ReadonlyArray<string>,
+  summary: ActorMeldshapingSummary,
+  sysContent: DnD35SystemContent
+): boolean {
+  const nonFeatMelds = meldIds.filter((id) => !summary.featGrantedSoulmelds.includes(id));
+  if (nonFeatMelds.length === 0) return true;
+  if (nonFeatMelds.length > summary.classShapedLimit) return false;
+
+  const remaining: Record<string, number> = { ...summary.shapedLimitByClassList };
+  const assign = (idx: number): boolean => {
+    if (idx >= nonFeatMelds.length) return true;
+    const meld = sysContent.soulmelds?.[nonFeatMelds[idx]!];
+    if (!meld) return false;
+    for (const listId of meld.classLists) {
+      if ((remaining[listId] ?? 0) > 0) {
+        remaining[listId] = (remaining[listId] ?? 0) - 1;
+        if (assign(idx + 1)) return true;
+        remaining[listId] = (remaining[listId] ?? 0) + 1;
+      }
+    }
+    return false;
+  };
+  return assign(0);
+}
+
+/**
  * Resolves the effective Essentia capacity for a shaped soulmeld, adding any active chakra bind
- * bonus capacity (e.g., Totemist +1 Essentia capacity on Totem chakra bind at level 2+).
+ * bonus capacity (e.g., Totemist +1 Essentia capacity on Totem chakra bind at level 2+),
+ * global `essentia_capacity`, list-scoped `essentia_capacity:list:<classList>`,
+ * meld-scoped `essentia_capacity:<meldId>`, and chakra-scoped `essentia_capacity:<chakra>` modifiers.
  */
 export function resolveSoulmeldEssentiaCapacity(
   meldId: string,
   summary: ActorMeldshapingSummary,
-  boundSoulmelds: Readonly<Record<string, string>> | undefined
+  boundSoulmelds: Readonly<Record<string, string>> | undefined,
+  statModifiers?: ReadonlyArray<StatModifier> | undefined,
+  meldClassLists?: ReadonlyArray<string> | undefined
 ): number {
   let capacity = summary.baseEssentiaCapacity;
+  const boundChakrasForMeld: DnD35ChakraId[] = [];
   for (const [chakraStr, boundMeldId] of Object.entries(boundSoulmelds ?? {})) {
     if (boundMeldId !== meldId) continue;
-    const bonus = summary.bonusCapacityByChakra[chakraStr as DnD35ChakraId] ?? 0;
+    const chakra = chakraStr as DnD35ChakraId;
+    boundChakrasForMeld.push(chakra);
+    const bonus = summary.bonusCapacityByChakra[chakra] ?? 0;
     capacity += bonus;
   }
-  return capacity;
+  if (statModifiers && statModifiers.length > 0) {
+    capacity += resolveTypedModifiers(
+      statModifiers.filter((m) => m.targetStat === DND35E_INCARNUM_KEY.EssentiaCapacityStat)
+    );
+    const meldScopedTarget = `${DND35E_INCARNUM_KEY.EssentiaCapacityPrefix}${meldId}`;
+    capacity += resolveTypedModifiers(statModifiers.filter((m) => m.targetStat === meldScopedTarget));
+    if (meldClassLists && meldClassLists.length > 0) {
+      let bestListBonus = 0;
+      for (const listId of meldClassLists) {
+        const listTarget = `${DND35E_INCARNUM_KEY.EssentiaCapacityListPrefix}${listId}`;
+        const listBonus = resolveTypedModifiers(statModifiers.filter((m) => m.targetStat === listTarget));
+        if (listBonus > bestListBonus) bestListBonus = listBonus;
+      }
+      capacity += bestListBonus;
+    }
+    for (const chakra of boundChakrasForMeld) {
+      const chakraScopedTarget = `${DND35E_INCARNUM_KEY.EssentiaCapacityPrefix}${chakra}`;
+      capacity += resolveTypedModifiers(statModifiers.filter((m) => m.targetStat === chakraScopedTarget));
+    }
+  }
+  return Math.max(0, capacity);
 }
 
 function getEffectiveBoundSoulmelds(
@@ -314,13 +464,27 @@ export function syncActorIncarnumState(
   if (!sysContent) return state;
 
   const dndData = explicitData ?? getDnD35EntityData(state, entityId);
-  const summary = computeActorMeldshapingSummary(dndData, sysContent);
+  const inAmf = isEntityInAntimagicZone(state, entityId);
+  const equippedItemModifiers = inAmf
+    ? []
+    : collectEquippedItemDAGContributions(state, entityId, dndData.suppressedBundleIds ?? [], []).modifiers;
+  const allStatModifiers: ReadonlyArray<StatModifier> =
+    equippedItemModifiers.length > 0
+      ? [...(dndData.statModifiers ?? []), ...equippedItemModifiers]
+      : (dndData.statModifiers ?? []);
+  const summary = computeActorMeldshapingSummary(dndData, sysContent, equippedItemModifiers);
 
-  // Merge user-selected shaped soulmelds with feat-granted soulmelds, clamping to maxShapedSoulmelds
+  // Merge user-selected shaped soulmelds with feat-granted soulmelds, honoring per-class quotas & total cap
   const candidateShaped = Array.from(
     new Set([...summary.featGrantedSoulmelds, ...(dndData.shapedSoulmelds ?? [])])
   ).filter((id) => sysContent.soulmelds?.[id] !== undefined);
-  const validShaped = candidateShaped.slice(0, summary.maxShapedSoulmelds);
+  const validShaped: string[] = [];
+  for (const meldId of candidateShaped) {
+    if (validShaped.length >= summary.maxShapedSoulmelds) break;
+    if (canFitSoulmeldsWithinClassQuotas([...validShaped, meldId], summary, sysContent)) {
+      validShaped.push(meldId);
+    }
+  }
   const validBounds = getEffectiveBoundSoulmelds(validShaped, dndData.boundSoulmelds, summary);
 
   const shapedChanged =
@@ -344,19 +508,32 @@ export function syncActorIncarnumState(
 
   // Sync Tier 1 PointAllocationComponent ('essentia')
   if (summary.totalEssentia > 0 || validShaped.length > 0 || summary.extraReceptacles.length > 0) {
-    const capBonus = (dndData.statModifiers ?? [])
-      .filter((m) => m.targetStat === DND35E_INCARNUM_KEY.EssentiaCapacityStat)
-      .reduce((sum, m) => Math.max(sum, m.value), 0);
+    const globalCapBonus = resolveTypedModifiers(
+      allStatModifiers.filter((m) => m.targetStat === DND35E_INCARNUM_KEY.EssentiaCapacityStat)
+    );
     const capacityByReceptacle: Record<string, number> = {};
     for (const meldId of validShaped) {
-      capacityByReceptacle[meldId] = resolveSoulmeldEssentiaCapacity(meldId, summary, validBounds) + capBonus;
+      capacityByReceptacle[meldId] = resolveSoulmeldEssentiaCapacity(
+        meldId,
+        summary,
+        validBounds,
+        allStatModifiers,
+        sysContent.soulmelds?.[meldId]?.classLists
+      );
     }
     const prevPointComp = getComponent(nextState, entityId, ComponentType.PointAllocation) as
       PointAllocationComponent | undefined;
     const prevEssPool = prevPointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId];
     const lockedReceptacleIds: string[] = [];
     for (const rec of summary.extraReceptacles) {
-      capacityByReceptacle[rec.receptacleId] = Math.max(0, summary.baseEssentiaCapacity + rec.capacityBonus + capBonus);
+      const scopedRecTarget = `${DND35E_INCARNUM_KEY.EssentiaCapacityPrefix}${rec.receptacleId}`;
+      const scopedRecBonus = resolveTypedModifiers(
+        allStatModifiers.filter((m) => m.targetStat === scopedRecTarget)
+      );
+      capacityByReceptacle[rec.receptacleId] = Math.max(
+        0,
+        summary.baseEssentiaCapacity + rec.capacityBonus + globalCapBonus + scopedRecBonus
+      );
       if (
         options?.applyAllocationLocks === true &&
         rec.lockUntilRest &&
@@ -368,11 +545,42 @@ export function syncActorIncarnumState(
     nextState = syncPointAllocationPool(nextState, entityId, {
       poolId: DND35E_INCARNUM_KEY.EssentiaPoolId,
       totalPoints: summary.totalEssentia,
-      defaultCapacity: summary.baseEssentiaCapacity + capBonus,
+      defaultCapacity: Math.max(0, summary.baseEssentiaCapacity + globalCapBonus),
       capacityByReceptacle,
       validReceptacleIds: [...validShaped, ...summary.extraReceptacles.map((r) => r.receptacleId)],
       ...(lockedReceptacleIds.length > 0 ? { lockedReceptacleIds } : {})
     });
+
+    // Honor declarative `perfect_meldshaper_max_essentia` rule overrides from active statuses or features
+    if (validShaped.length > 0 && collectActivePerfectMeldshaperRule(nextState, entityId, dndData, sysContent)) {
+      const syncedPointComp = getComponent(nextState, entityId, ComponentType.PointAllocation) as
+        PointAllocationComponent | undefined;
+      const syncedEssPool = syncedPointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId];
+      if (syncedPointComp && syncedEssPool) {
+        const nextOverrides: Record<string, { readonly points: number; readonly expiresTurn: number }> = {
+          ...(syncedEssPool.effectivePointOverrides ?? {})
+        };
+        const minExpiry = (nextState.globalTurn ?? 0) + 1;
+        for (const meldId of validShaped) {
+          const cap = capacityByReceptacle[meldId] ?? syncedEssPool.defaultCapacity;
+          const prevOv = nextOverrides[meldId];
+          nextOverrides[meldId] = {
+            points: Math.max(prevOv?.points ?? 0, cap),
+            expiresTurn: Math.max(prevOv?.expiresTurn ?? 0, minExpiry)
+          };
+        }
+        nextState = addComponent(nextState, entityId, {
+          ...syncedPointComp,
+          pools: {
+            ...syncedPointComp.pools,
+            [DND35E_INCARNUM_KEY.EssentiaPoolId]: {
+              ...syncedEssPool,
+              effectivePointOverrides: nextOverrides
+            }
+          }
+        });
+      }
+    }
   } else {
     nextState = removePointAllocationPool(nextState, entityId, DND35E_INCARNUM_KEY.EssentiaPoolId);
   }
@@ -396,6 +604,33 @@ export function syncActorIncarnumState(
     DND35E_INCARNUM_KEY.OverlayPrefixChakra,
     desiredLocksBySlotType
   );
+}
+
+function collectActivePerfectMeldshaperRule(
+  state: GameState,
+  entityId: EntityId,
+  dndData: DnD35EntityData,
+  sysContent: DnD35SystemContent
+): boolean {
+  const statusComp = getComponent(state, entityId, ComponentType.StatusEffects) as StatusEffectsComponent | undefined;
+  if (
+    statusComp?.activeEffects.some(
+      (eff) => eff.duration > 0 && eff.grantedTags?.includes(DND35E_RULE_KEY.PerfectMeldshaperMaxEssentia) === true
+    )
+  ) {
+    return true;
+  }
+  const suppressed = dndData.suppressedBundleIds ?? [];
+  for (const rawFeatId of dndData.feats ?? []) {
+    const { baseFeatId } = parseParameterizedFeatId(rawFeatId);
+    if (suppressed.includes(rawFeatId) || suppressed.includes(baseFeatId)) continue;
+    const featDef = sysContent.feats?.[rawFeatId] ?? sysContent.feats?.[baseFeatId];
+    const overrides = [...(featDef?.ruleOverrides ?? []), ...(featDef?.effectBundle?.ruleOverrides ?? [])];
+    if (overrides.some((r) => r.ruleKey === DND35E_RULE_KEY.PerfectMeldshaperMaxEssentia && r.value === true)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function collectActiveSplitChakraRule(dndData: DnD35EntityData, sysContent: DnD35SystemContent): boolean {
@@ -450,6 +685,13 @@ export function shapeActorSoulmeld(state: GameState, entityId: EntityId, soulmel
       state,
       success: false,
       reason: `Cannot shape ${meldDef.name}: maximum of ${summary.maxShapedSoulmelds} shaped soulmeld(s) already reached.`
+    };
+  }
+  if (!canFitSoulmeldsWithinClassQuotas([...currentShaped, soulmeldId], summary, sysContent)) {
+    return {
+      state,
+      success: false,
+      reason: `Cannot shape ${meldDef.name}: no remaining class soulmeld slots for ${meldDef.classLists.join('/')}.`
     };
   }
 
@@ -621,6 +863,13 @@ export function executeSoulmeldReshape(
   }
 
   const nextShaped = [...shaped.filter((id) => id !== unshapeMeldId), shapeMeldId];
+  if (!canFitSoulmeldsWithinClassQuotas(nextShaped, summary, sysContent)) {
+    return {
+      state,
+      success: false,
+      reason: `Cannot reshape into ${targetMeld.name}: per-class soulmeld slot quota for ${targetMeld.classLists.join('/')} would be exceeded.`
+    };
+  }
   const nextBounds: Record<string, string> = {};
   for (const [ch, id] of Object.entries(dndData.boundSoulmelds ?? {})) {
     if (id !== unshapeMeldId) nextBounds[ch] = id;
@@ -647,6 +896,108 @@ export function executeSoulmeldReshape(
     ),
     success: true
   };
+}
+
+/**
+ * Atomically unbinds any soulmeld currently bound to `chakraId` and binds `targetMeldId`
+ * to `chakraId` instead (e.g., Totemist *Rebind Totem Soulmeld*).
+ * Follows strict Validate -> Execute -> Commit ordering before mutating state or consuming actions.
+ */
+export function rebindActorChakraSoulmeld(
+  state: GameState,
+  entityId: EntityId,
+  chakraId: DnD35ChakraId,
+  targetMeldId: string,
+  options?: {
+    readonly actionCost?: 'full_round' | 'standard' | 'move' | 'swift' | undefined;
+    readonly consumeAction?: boolean | undefined;
+  }
+): SoulmeldMutationResult {
+  const sysContent = getDnD35SystemContent(state.campaign);
+  const targetMeld = sysContent?.soulmelds?.[targetMeldId];
+  if (!sysContent || !targetMeld) {
+    return { state, success: false, reason: `Unknown soulmeld "${targetMeldId}".` };
+  }
+
+  const dndData = getDnD35EntityData(state, entityId);
+  const summary = computeActorMeldshapingSummary(dndData, sysContent);
+  if ((dndData.rapidShapedSoulmeldIds ?? []).includes(targetMeldId)) {
+    return {
+      state,
+      success: false,
+      reason: `${targetMeld.name} was reshaped mid-day via Rapid Meldshaping and cannot be bound until you rest.`
+    };
+  }
+  if (!(dndData.shapedSoulmelds ?? []).includes(targetMeldId)) {
+    return { state, success: false, reason: `Shape ${targetMeld.name} before binding it to ${chakraId}.` };
+  }
+  if (!targetMeld.chakras.includes(chakraId)) {
+    return { state, success: false, reason: `${targetMeld.name} cannot be bound to the ${chakraId} chakra.` };
+  }
+  if (!summary.unlockedChakras.includes(chakraId)) {
+    return { state, success: false, reason: `The ${chakraId} chakra is not unlocked yet.` };
+  }
+  const currentBound = dndData.boundSoulmelds?.[chakraId];
+  if (currentBound === targetMeldId) {
+    return { state, success: false, reason: `${targetMeld.name} is already bound to the ${chakraId} chakra.` };
+  }
+
+  const actionCost = options?.actionCost ?? 'full_round';
+  const consumeAction = options?.consumeAction !== false;
+  let committedBudget = dndData.actionBudget;
+  if (consumeAction && dndData.actionBudget) {
+    const budgetCheck = consumeActionCostFromBudget(dndData.actionBudget, actionCost);
+    if (!budgetCheck.allowed) {
+      return { state, success: false, reason: `Not enough action budget (${actionCost}) to rebind ${chakraId}.` };
+    }
+    committedBudget = budgetCheck.budget;
+  }
+
+  const nextBounds: Record<string, string> = {};
+  for (const [ch, id] of Object.entries(dndData.boundSoulmelds ?? {})) {
+    if (ch !== chakraId && id !== targetMeldId) {
+      nextBounds[ch] = id;
+    }
+  }
+  if (Object.keys(nextBounds).length >= summary.maxChakraBinds) {
+    return {
+      state,
+      success: false,
+      reason: `Cannot rebind ${targetMeld.name}: maximum chakra bind limit (${summary.maxChakraBinds}) already in use.`
+    };
+  }
+  nextBounds[chakraId] = targetMeldId;
+
+  const nextData: DnD35EntityData = {
+    ...dndData,
+    boundSoulmelds: nextBounds,
+    ...(committedBudget !== undefined ? { actionBudget: committedBudget } : {})
+  };
+  let nextState = setDnD35EntityData(state, entityId, nextData);
+  nextState = syncActorIncarnumState(nextState, entityId, nextData, sysContent);
+  return {
+    state: addMessage(
+      nextState,
+      `Rebound ${chakraId} chakra${currentBound ? ` from "${currentBound}"` : ''} to ${targetMeld.name}.`,
+      MessageLogCategory.System
+    ),
+    success: true
+  };
+}
+
+/**
+ * Convenience SPOC for Totemist *Rebind Totem Soulmeld* delegating to `rebindActorChakraSoulmeld`.
+ */
+export function rebindTotemSoulmeld(
+  state: GameState,
+  entityId: EntityId,
+  targetMeldId: string,
+  options?: {
+    readonly actionCost?: 'full_round' | 'standard' | 'move' | 'swift' | undefined;
+    readonly consumeAction?: boolean | undefined;
+  }
+): SoulmeldMutationResult {
+  return rebindActorChakraSoulmeld(state, entityId, 'totem', targetMeldId, options);
 }
 
 /** Aggregated active DAG contributions emitted by shaped and chakra-bound soulmelds. */
@@ -849,7 +1200,8 @@ export function reallocateActorEssentia(
 export function resolveSoulmeldTeleportProfile(
   dndData: DnD35EntityData,
   pointComp: PointAllocationComponent | undefined,
-  meldDef: DnD35SoulmeldDefinition
+  meldDef: DnD35SoulmeldDefinition,
+  currentTurn?: number
 ):
   | {
       readonly actionCost: NonNullable<DnD35SoulmeldDefinition['teleportAbility']>['actionCost'];
@@ -871,9 +1223,10 @@ export function resolveSoulmeldTeleportProfile(
     }
   }
 
-  const investedEssentia = Math.max(
-    0,
-    pointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId]?.allocations[meldDef.id] ?? 0
+  const investedEssentia = getEffectiveAllocatedPoints(
+    pointComp?.pools[DND35E_INCARNUM_KEY.EssentiaPoolId],
+    meldDef.id,
+    currentTurn
   );
   const maxRangeFt = tp.teleportProfile.baseRangeFt + investedEssentia * tp.teleportProfile.rangeFtPerPoint;
   const maxRangeTiles = Math.max(1, Math.floor(maxRangeFt / FEET_PER_GRID_SQUARE));
@@ -1142,4 +1495,149 @@ export function parseReallocatePointsEffectId(
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Executes an active ability granted by a shaped or chakra-bound soulmeld, routing through
+ * `applyDeclarativeMagicEffects` (`capability_effect_bridge.ts`) with Antimagic gating,
+ * Rule #22 Validate → Execute → Commit, and meldshaper save DC (`10 + investedEssentia + Con mod`).
+ */
+export function executeSoulmeldGrantedAbility(
+  state: GameState,
+  actorId: EntityId,
+  soulmeldId: string,
+  abilityId: string,
+  targetPos?: { readonly x: number; readonly y: number; readonly z?: number | undefined },
+  options?: { readonly forcedSaveRoll?: number | undefined }
+): { readonly state: GameState; readonly success: boolean } {
+  const sys = getDnD35SystemContent(state.campaign);
+  const soulmeld = sys?.soulmelds?.[soulmeldId];
+  const ability = soulmeld?.grantedAbilities?.find((a) => a.abilityId === abilityId);
+  if (!soulmeld || !ability) return { state, success: false };
+
+  return runValidatedAction({
+    state,
+    validate: (cleanState) => {
+      const dndData = getDnD35EntityData(cleanState, actorId);
+      if (!(dndData.shapedSoulmelds ?? []).includes(soulmeldId)) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(cleanState, actorId, {
+            headText: 'Not Shaped',
+            logMessage: `${ability.name}: ${soulmeld.name} is not currently shaped.`
+          })
+        };
+      }
+      if (ability.requiresBoundChakra !== undefined) {
+        const boundId = dndData.boundSoulmelds?.[ability.requiresBoundChakra];
+        if (boundId !== soulmeldId) {
+          return {
+            ok: false,
+            state: reportActorActionBlocked(cleanState, actorId, {
+              headText: 'Not Bound',
+              logMessage: `${ability.name}: Requires ${soulmeld.name} bound to ${ability.requiresBoundChakra} chakra.`
+            })
+          };
+        }
+      }
+      if (
+        getCapabilityUnit(ability.abilityType).isSuppressedInAntimagic(isEntityInAntimagicZone(cleanState, actorId))
+      ) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(cleanState, actorId, {
+            headText: 'Antimagic',
+            logMessage: `${ability.name}: Suppressed by an Antimagic Field.`
+          })
+        };
+      }
+      if (dndData.actionBudget) {
+        const res = consumeActionCostFromBudget(dndData.actionBudget, ability.actionCost);
+        if (!res.allowed) return { ok: false, state: cleanState };
+      }
+      const actorPos = getComponent(cleanState, actorId, ComponentType.Position) as PositionComponent | undefined;
+      const resolvedPos =
+        targetPos ?? (actorPos ? { x: actorPos.x, y: actorPos.y, z: actorPos.z ?? 0 } : { x: 0, y: 0, z: 0 });
+      const resolvedScope: 'self' | 'ally' | 'enemy' | 'single_creature' | 'area' =
+        ability.targetScope === 'area_allies' ||
+        ability.targetScope === 'area_enemies' ||
+        ability.targetScope === 'area_all'
+          ? 'area'
+          : ability.targetScope;
+      if (
+        !hasValidDeclarativeMagicTarget({
+          state: cleanState,
+          casterId: actorId,
+          targetScope: resolvedScope,
+          targetPos: resolvedPos,
+          areaRadiusFt: ability.areaRadiusFt,
+          units: ability.spellEffectUnits
+        })
+      ) {
+        return {
+          ok: false,
+          state: reportActorActionBlocked(cleanState, actorId, {
+            headText: 'No Target',
+            logMessage: `${ability.name}: No valid target at destination.`
+          })
+        };
+      }
+      return { ok: true, plan: { resolvedPos } };
+    },
+    execute: (cleanState, plan) => {
+      const dndData = getDnD35EntityData(cleanState, actorId);
+      const summary = computeActorMeldshapingSummary(dndData, sys);
+      const conEff = computeEffectiveAbilityScore(dndData.abilityScores.con);
+      const conMod = conEff === null ? 0 : Math.floor((conEff - 10) / 2);
+      const allocComp = getComponent(cleanState, actorId, ComponentType.PointAllocation) as
+        PointAllocationComponent | undefined;
+      const invested = getEffectiveAllocatedPoints(
+        allocComp?.pools?.[DND35E_INCARNUM_KEY.EssentiaPoolId],
+        soulmeldId,
+        cleanState.globalTurn
+      );
+      const resolvedScope: 'self' | 'ally' | 'enemy' | 'single_creature' | 'area' =
+        ability.targetScope === 'area_allies' ||
+        ability.targetScope === 'area_enemies' ||
+        ability.targetScope === 'area_all'
+          ? 'area'
+          : ability.targetScope;
+      const dispatched = applyDeclarativeMagicEffects({
+        state: cleanState,
+        casterId: actorId,
+        effectId: `${soulmeldId}_${abilityId}`,
+        displayName: ability.name,
+        level: Math.max(1, invested),
+        classification: ability.abilityType,
+        duration: ability.duration,
+        targetPos: plan.resolvedPos,
+        targetScope: resolvedScope,
+        areaRadiusFt: ability.areaRadiusFt,
+        saveType: ability.saveType,
+        saveEffect: ability.saveEffect,
+        saveDc: 10 + invested + conMod,
+        casterLevel: resolveSoulmeldMeldshaperLevel(soulmeld, summary),
+        casterAbilityMod: conMod,
+        allowsSpellResistance: ability.allowsSpellResistance,
+        units: ability.spellEffectUnits,
+        effectBundle: ability.effectBundle,
+        sysContent: sys ?? undefined,
+        sourcePathOverride: `${DND35E_INCARNUM_KEY.EffectPrefixSoulmeld}${soulmeldId}/${abilityId}`,
+        ...(options?.forcedSaveRoll !== undefined ? { forcedSaveRoll: options.forcedSaveRoll } : {})
+      });
+      return {
+        state: dispatched.state,
+        success: !dispatched.noValidTarget
+      };
+    },
+    commit: (executedState) => {
+      const latest = getDnD35EntityData(executedState, actorId);
+      const nextBudget = latest.actionBudget
+        ? consumeActionCostFromBudget(latest.actionBudget, ability.actionCost).budget
+        : undefined;
+      return nextBudget !== undefined
+        ? setDnD35EntityData(executedState, actorId, { ...latest, actionBudget: nextBudget })
+        : executedState;
+    }
+  });
 }

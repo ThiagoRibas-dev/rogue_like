@@ -1,0 +1,98 @@
+{
+  "riding_bracers": {
+    "id": "riding_bracers",
+    "name": "Riding Bracers",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["arms"],
+    "alignmentDescriptors": [],
+    "description": "Sturdy blue leather bracers of incarnum form over your forearms, granting a +4 insight bonus on Handle Animal and Ride checks (+2 per invested essentia). Bound to Arms, grants mounted combat mastery and +1 insight on attack and damage rolls while mounted (Magic of Incarnum p. 85).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_riding_bracers",
+      "name": "Riding Bracers",
+      "category": "su",
+      "description": "+4 insight bonus on Handle Animal and Ride checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "riding_bracers_handle_animal",
+          "target": "skill:handle_animal",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "riding_bracers",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "insight"
+        },
+        {
+          "id": "riding_bracers_ride",
+          "target": "skill:ride",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "riding_bracers",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "arms": {
+        "description": "Grants Mounted Archery penalty halving, Ride-By Attack charge movement, and +1 insight on attack and damage rolls while mounted (+1 per invested essentia) (Magic of Incarnum p. 85).",
+        "ruleOverrides": [
+          {
+            "id": "riding_bracers_mounted_archery",
+            "ruleKey": "mounted_archery_halve_penalty",
+            "value": true,
+            "priority": 10
+          },
+          {
+            "id": "riding_bracers_ride_by",
+            "ruleKey": "ride_by_attack_charge",
+            "value": true,
+            "priority": 10
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "riding_bracers_mounted_atk",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "riding_bracers",
+              "multiplier": 1,
+              "flatOffset": 1
+            },
+            "type": "insight",
+            "condition": {
+              "selfTagsAll": ["mounted:true"]
+            }
+          },
+          {
+            "id": "riding_bracers_mounted_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "riding_bracers",
+              "multiplier": 1,
+              "flatOffset": 1
+            },
+            "type": "insight",
+            "condition": {
+              "selfTagsAll": ["mounted:true"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

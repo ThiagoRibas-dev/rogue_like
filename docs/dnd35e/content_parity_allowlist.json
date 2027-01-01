@@ -164,30 +164,6 @@
       "targetMilestone": "M256"
     },
     {
-      "key": "classes/incarnate.expanded_soulmeld_capacity_1#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Incarnum feature: +1 essentia investment capacity cap for incarnate soulmelds.",
-      "targetMilestone": "M255.3"
-    },
-    {
-      "key": "classes/incarnate.expanded_soulmeld_capacity_2#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Incarnum feature: +2 essentia investment capacity cap for incarnate soulmelds.",
-      "targetMilestone": "M255.3"
-    },
-    {
-      "key": "classes/incarnate.perfect_meldshaper#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Incarnum feature: 1/day treat all shaped soulmelds as invested at maximum essentia capacity.",
-      "targetMilestone": "M255.3"
-    },
-    {
-      "key": "classes/incarnate.rapid_meldshaping#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Incarnum feature: unshape and reshape one soulmeld as a full-round action.",
-      "targetMilestone": "M255.3"
-    },
-    {
       "key": "classes/jesterbase.jesters_performance#prose_only_feature",
       "category": "deferred-mechanic",
       "rationale": "Deferred M238 feature: Perform-keyed magical performance suite (1/day per Jester level).",
@@ -284,18 +260,6 @@
       "targetMilestone": "M256"
     },
     {
-      "key": "classes/soulborn.incarnum_defense#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Incarnum feature: alignment-keyed immunity (fear/paralysis/exhaustion/ability penalties by LG/CG/LE/CE).",
-      "targetMilestone": "M255.3"
-    },
-    {
-      "key": "classes/soulborn.share_incarnum_defense#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Incarnum feature: shares active alignment-keyed Incarnum Defense immunity with adjacent allies.",
-      "targetMilestone": "M255.3"
-    },
-    {
       "key": "classes/soulknife.bladewind#prose_only_feature",
       "category": "deferred-mechanic",
       "rationale": "Deferred M238 XPH feature: full-round whirlwind melee strike against all adjacent foes with a mind blade.",
@@ -318,18 +282,6 @@
       "category": "deferred-mechanic",
       "rationale": "Deferred M238 feature: sacrifice 1d6 Sneak Attack damage to borrow a target's spell-related save bonus.",
       "targetMilestone": "M256"
-    },
-    {
-      "key": "classes/totemist.rebind_totem_soulmeld#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Incarnum feature: 1/day full-round action to unbind and rebind a shaped soulmeld to the Totem chakra.",
-      "targetMilestone": "M255.3"
-    },
-    {
-      "key": "classes/totemist.totem_chakra_bind#prose_only_feature",
-      "category": "deferred-mechanic",
-      "rationale": "Deferred M238 Incarnum feature: unlocks non-item-occupying Totem chakra bind with +1 essentia capacity.",
-      "targetMilestone": "M255.3"
     },
     {
       "key": "classes/urbansavant.urban_savvy#prose_only_feature",

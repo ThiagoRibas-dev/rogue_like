@@ -6,6 +6,7 @@ import { MANEUVER_IDS } from './system_content_maneuver_ids.ts';
 import { PSIONIC_POWER_IDS } from './system_content_psionic_ids.ts';
 import { SPELL_IDS } from './system_content_spell_ids.ts';
 import { SHADOW_MYSTERY_IDS, TRUENAME_UTTERANCE_IDS, VESTIGE_IDS } from './system_content_tom_ids.ts';
+import { SOULMELD_IDS } from './system_content_soulmeld_ids.ts';
 import { CONDITION_IDS, RACE_IDS } from './system_content_world_ids.ts';
 
 const DOMAIN_IDS: ReadonlyArray<string> = [
@@ -158,8 +159,6 @@ const SUBTYPE_IDS: ReadonlyArray<string> = [
 ];
 
 const SKILL_TRICK_IDS: ReadonlyArray<string> = ['collector_of_stories'];
-
-const SOULMELD_IDS: ReadonlyArray<string> = ['blink_shirt', 'girallon_arms', 'incarnate_avatar', 'unicorn_horn'];
 
 const DEITY_IDS: ReadonlyArray<string> = [
   'aasterinian',

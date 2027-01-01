@@ -1,0 +1,143 @@
+{
+  "manticore_belt": {
+    "id": "manticore_belt",
+    "name": "Manticore Belt",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "waist"],
+    "alignmentDescriptors": [],
+    "description": "A bristling spiked leather belt of incarnum wraps your waist, granting a +2 competence bonus on Jump and Spot checks (+2 per invested essentia). Bound to Waist, grants a fly speed; bound to Totem, grants a spiked tail with ranged spike attacks and a spike volley ability (Magic of Incarnum p. 77).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_manticore_belt",
+      "name": "Manticore Belt",
+      "category": "su",
+      "description": "+2 competence bonus on Jump and Spot checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "manticore_belt_jump",
+          "target": "skill:jump",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "manticore_belt",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        },
+        {
+          "id": "manticore_belt_spot",
+          "target": "skill:spot",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "manticore_belt",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "manticore_spike_volley",
+        "name": "Manticore Spike Volley",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 120,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "totem",
+        "description": "Loose a volley of incarnum tail spikes at an enemy within 120 ft, dealing 1d6 piercing damage per spike.",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "manticore_spike_dmg",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "piercing"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "waist": {
+        "description": "Sprouts batlike wings granting a fly speed of 30 ft (+10 ft per invested essentia) (Magic of Incarnum p. 77).",
+        "modifiers": [
+          {
+            "id": "manticore_waist_fly",
+            "target": "speed:fly",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "manticore_belt",
+              "multiplier": 10,
+              "flatOffset": 30
+            },
+            "type": "enhancement"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants ranged tail spike natural attacks (1d6 piercing, 30-ft range increment, +1 enhancement per invested essentia) and unlocks Spike Volley.",
+        "grantedNaturalWeapons": [
+          {
+            "id": "manticore_spikes",
+            "name": "Manticore Tail Spikes",
+            "naturalType": "spikes",
+            "count": 1,
+            "isPrimary": false,
+            "damageDice": "1d6",
+            "damageType": "piercing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "isRanged": true,
+            "rangeIncrementFt": 30,
+            "limbGroupId": "manticore_tail"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "manticore_spikes_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "manticore_belt",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:manticore_spikes"]
+            }
+          },
+          {
+            "id": "manticore_spikes_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "manticore_belt",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:manticore_spikes"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

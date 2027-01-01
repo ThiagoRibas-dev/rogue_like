@@ -80,5 +80,15 @@ export const CLASS_IDS: ReadonlyArray<string> = [
   'shadowblade',
   'shadowsmith',
   'tenebrous_apostate',
-  'witch_slayer'
+  'witch_slayer',
+  'incandescent_champion',
+  'incarnum_blade',
+  'ironsoul_forgemaster',
+  'necrocarnate',
+  'sapphire_hierarch',
+  'soulcaster',
+  'spinemeld_warrior',
+  'totem_rager',
+  'umbral_disciple',
+  'witchborn_binder'
 ];

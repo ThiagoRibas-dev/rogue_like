@@ -1,0 +1,468 @@
+{
+  "sapphire_hierarch": {
+    "id": "sapphire_hierarch",
+    "name": "Sapphire Hierarch",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "allowedAlignments": [
+      "LG",
+      "LN",
+      "LE"
+    ],
+    "classSkills": [
+      "concentration",
+      "craft",
+      "diplomacy",
+      "heal",
+      "knowledge_arcana",
+      "knowledge_history",
+      "knowledge_planes",
+      "knowledge_religion",
+      "profession",
+      "sense_motive",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LG",
+            "LN",
+            "LE"
+          ]
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_religion",
+          "minRanks": 6
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_planes",
+          "minRanks": 3
+        },
+        {
+          "type": "min_spell_level",
+          "tradition": "divine",
+          "minSpellLevel": 1
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_class_level",
+              "classId": "incarnate",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "soulborn",
+              "minLevel": 4
+            },
+            {
+              "type": "has_feat",
+              "featId": "shape_soulmeld"
+            }
+          ]
+        }
+      ]
+    },
+    "featureDetails": {
+      "sh_incarnum_advancement": {
+        "id": "sh_incarnum_advancement",
+        "name": "Meldshaping Advancement (Incarnum)",
+        "category": "caster_advancement",
+        "description": "Advances an existing meldshaping class at every Sapphire Hierarch level (10/10, Magic of Incarnum p. 125)."
+      },
+      "sh_divine_advancement": {
+        "id": "sh_divine_advancement",
+        "name": "Spellcasting Advancement (Divine)",
+        "category": "caster_advancement",
+        "description": "Advances an existing divine spellcasting class at every Sapphire Hierarch level (10/10, Magic of Incarnum p. 125)."
+      },
+      "sh_consultation": {
+        "id": "sh_consultation",
+        "name": "Consultation (Su)",
+        "category": "su",
+        "description": "Gain an insight bonus equal to half Sapphire Hierarch level (min +1) on Knowledge (planes), Knowledge (religion), and Sense Motive checks (Magic of Incarnum p. 126).",
+        "modifiers": [
+          {
+            "id": "sh_consult_planes",
+            "target": "skill:knowledge_planes",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "sapphire_hierarch",
+              "multiplier": 0.5,
+              "min": 1
+            },
+            "type": "insight"
+          },
+          {
+            "id": "sh_consult_religion",
+            "target": "skill:knowledge_religion",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "sapphire_hierarch",
+              "multiplier": 0.5,
+              "min": 1
+            },
+            "type": "insight"
+          },
+          {
+            "id": "sh_consult_sense_motive",
+            "target": "skill:sense_motive",
+            "value": 0,
+            "valueFormula": {
+              "kind": "class_level",
+              "classId": "sapphire_hierarch",
+              "multiplier": 0.5,
+              "min": 1
+            },
+            "type": "insight"
+          }
+        ]
+      },
+      "sh_smite_chaos": {
+        "id": "sh_smite_chaos",
+        "name": "Smite Chaos (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Smite a chaotic foe (+Wis attack, +class level damage; 1/day at 2nd, 2/day at 6th, 3/day at 10th; Magic of Incarnum p. 126).",
+        "resourcePool": {
+          "poolId": "smite_chaos",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "2": 1,
+            "3": 1,
+            "4": 1,
+            "5": 1,
+            "6": 2,
+            "7": 2,
+            "8": 2,
+            "9": 2,
+            "10": 3
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "free",
+          "poolAction": {
+            "kind": "arm_smite",
+            "smiteProfile": {
+              "smiteId": "smite_chaos",
+              "name": "Smite Chaos",
+              "armedStatusId": "pool_smite_chaos_active",
+              "poolId": "smite_chaos",
+              "actionCost": "free",
+              "targetCondition": {
+                "targetTagsAny": [
+                  "alignment:chaotic"
+                ]
+              },
+              "attackAbility": "wis",
+              "damageScalingSource": "class_level",
+              "damageScalingId": "sapphire_hierarch"
+            }
+          }
+        }
+      },
+      "sh_sapphire_body_1": {
+        "id": "sh_sapphire_body_1",
+        "name": "Sapphire Body (DR 1/chaos) (Su)",
+        "category": "su",
+        "description": "Gain DR 1/chaos from crystalline lawful incarnum (Magic of Incarnum p. 127).",
+        "damageReduction": {
+          "amount": 1,
+          "bypassTags": [
+            "chaotic"
+          ]
+        }
+      },
+      "sh_clairvoyant_sense": {
+        "id": "sh_clairvoyant_sense",
+        "name": "Clairvoyant Sense (Su)",
+        "category": "su",
+        "description": "Gain darkvision out to 60 ft (Magic of Incarnum p. 127).",
+        "modifiers": [
+          {
+            "id": "sh_darkvision_60",
+            "target": "sense_range:darkvision",
+            "value": 60,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "trait:darkvision"
+        ]
+      },
+      "sh_sapphire_immunity": {
+        "id": "sh_sapphire_immunity",
+        "name": "Sapphire Immunity (Ex)",
+        "category": "ex",
+        "description": "Gain immunity to poison and disease (Magic of Incarnum p. 127).",
+        "grantedTags": [
+          "immune:poison",
+          "immune:disease"
+        ]
+      },
+      "sh_sapphire_body_2": {
+        "id": "sh_sapphire_body_2",
+        "name": "Sapphire Body (DR 2/chaos) (Su)",
+        "category": "su",
+        "description": "Damage reduction improves to DR 2/chaos (Magic of Incarnum p. 127).",
+        "damageReduction": {
+          "amount": 2,
+          "bypassTags": [
+            "chaotic"
+          ]
+        }
+      },
+      "sh_sapphire_mind": {
+        "id": "sh_sapphire_mind",
+        "name": "Sapphire Mind (Su)",
+        "category": "su",
+        "description": "Gain immunity to fear and mind-affecting compulsion effects (Magic of Incarnum p. 127).",
+        "grantedTags": [
+          "immune:fear",
+          "immune:mind_affecting"
+        ]
+      },
+      "sh_timeless_body": {
+        "id": "sh_timeless_body",
+        "name": "Timeless Body (Ex)",
+        "category": "ex",
+        "description": "No longer suffer ability penalties for aging and cannot be magically aged (Magic of Incarnum p. 127).",
+        "ruleOverrides": [
+          {
+            "id": "sh_freeze_aging",
+            "ruleKey": "freeze_aging_penalties",
+            "value": true
+          },
+          {
+            "id": "sh_immune_magical_aging",
+            "ruleKey": "immune_magical_aging",
+            "value": true
+          }
+        ]
+      },
+      "sh_sapphire_body_3": {
+        "id": "sh_sapphire_body_3",
+        "name": "Sapphire Body (DR 3/chaos) (Su)",
+        "category": "su",
+        "description": "Damage reduction improves to DR 3/chaos (Magic of Incarnum p. 127).",
+        "damageReduction": {
+          "amount": 3,
+          "bypassTags": [
+            "chaotic"
+          ]
+        }
+      },
+      "sh_sapphire_apotheosis": {
+        "id": "sh_sapphire_apotheosis",
+        "name": "Sapphire Apotheosis (Su)",
+        "category": "su",
+        "description": "Type becomes Outsider (native, lawful) and gain Spell Resistance 20 (Magic of Incarnum p. 128).",
+        "creatureTypeOverride": "outsider",
+        "grantedSubtypes": [
+          "native",
+          "lawful"
+        ],
+        "modifiers": [
+          {
+            "id": "sh_apotheosis_sr",
+            "target": "spell_resistance",
+            "value": 20,
+            "type": "untyped"
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_consultation"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_smite_chaos"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_sapphire_body_1"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_clairvoyant_sense"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_sapphire_immunity"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_smite_chaos",
+          "sh_sapphire_body_2"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_sapphire_mind"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_timeless_body"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_sapphire_body_3"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "advancesSpellcasting": "divine",
+        "advancesSubsystems": [
+          "incarnum",
+          "divine"
+        ],
+        "features": [
+          "sh_incarnum_advancement",
+          "sh_divine_advancement",
+          "sh_smite_chaos",
+          "sh_sapphire_apotheosis"
+        ]
+      }
+    ]
+  }
+}

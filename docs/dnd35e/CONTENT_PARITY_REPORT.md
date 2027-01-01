@@ -4,17 +4,17 @@
 
 ## 1. Executive Summary
 
-- **Ruleset files scanned:** **2245** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
-- **Units evaluated:** **3118** (class `featureDetails` entries scored individually).
-- **Actionable findings (raw):** **56** (**56** allowlisted deferred/narrative, **0** unallowlisted blocking)
+- **Ruleset files scanned:** **2322** JSON files across **21** subdirectories + **12** top-level files (`public/data/rulesets/dnd35e/`).
+- **Units evaluated:** **3271** (class `featureDetails` entries scored individually).
+- **Actionable findings (raw):** **48** (**48** allowlisted deferred/narrative, **0** unallowlisted blocking)
 - **Campaigns scanned:** **5** (`default`, `dnd35e-crypt`, `megacampaign`, `realms-of-shroudgarde`, `shroudgarde`) — **34** drift records across Tiers A–C (**0** blocking Tier A + Tier C).
 
 ### Classification Totals (Unit-Level)
 
 | Classification | Units |
 | --- | ---: |
-| `wired` | 2943 |
-| `prose-only` | 56 |
+| `wired` | 3104 |
+| `prose-only` | 48 |
 | `tag-or-schema-mismatch` | 0 |
 | `missing-reference` | 0 |
 | `intentionally-narrative` | 119 |
@@ -23,7 +23,7 @@
 
 | Remediation Triage | Findings |
 | --- | ---: |
-| Pure JSON Fixes (`json-only`) | 55 |
+| Pure JSON Fixes (`json-only`) | 47 |
 | Engine Primitive Gaps (`engine-primitive-gap`) | 0 |
 | Schema & Tag Alignment (`schema-or-tag-alignment`) | 0 |
 | Cross-Campaign Drift (`cross-campaign-drift`) | 0 |
@@ -33,7 +33,7 @@
 
 | Registry / File | Files | Units | `wired` | `prose-only` | `tag-or-schema-mismatch` | `missing-reference` | `intentionally-narrative` |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `classes` | 81 | 819 | 704 | 56 | 0 | 0 | 59 |
+| `classes` | 91 | 905 | 798 | 48 | 0 | 0 | 59 |
 | `command_authority.json` | 1 | 5 | 5 | 0 | 0 | 0 | 0 |
 | `conditions` | 48 | 48 | 48 | 0 | 0 | 0 | 0 |
 | `crafting_rules.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
@@ -51,13 +51,13 @@
 | `maneuvers` | 208 | 208 | 208 | 0 | 0 | 0 | 0 |
 | `poisons` | 49 | 49 | 49 | 0 | 0 | 0 | 0 |
 | `psionic_powers` | 42 | 42 | 42 | 0 | 0 | 0 | 0 |
-| `races` | 179 | 179 | 179 | 0 | 0 | 0 | 0 |
+| `races` | 183 | 183 | 183 | 0 | 0 | 0 | 0 |
 | `reincarnate_tables.json` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `settlement_categories.json` | 1 | 8 | 8 | 0 | 0 | 0 | 0 |
 | `shadow_mysteries` | 69 | 69 | 69 | 0 | 0 | 0 | 0 |
 | `skill_tricks` | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 | `skills` | 56 | 56 | 55 | 0 | 0 | 0 | 1 |
-| `soulmelds` | 4 | 4 | 4 | 0 | 0 | 0 | 0 |
+| `soulmelds` | 67 | 67 | 67 | 0 | 0 | 0 | 0 |
 | `species_compatibility.json` | 1 | 15 | 15 | 0 | 0 | 0 | 0 |
 | `spells` | 552 | 552 | 552 | 0 | 0 | 0 | 0 |
 | `stage_tables.json` | 1 | 19 | 19 | 0 | 0 | 0 | 0 |
@@ -73,7 +73,7 @@
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | **M236** | Foundation Taxonomy, Domains, Deities & Ruleset Tables | 0 | 0 | 0 | 0 | 0 |
 | **M237** | Core 11 PHB Classes Parity | 0 | 0 | 0 | 0 | 0 |
-| **M238** | Non-PHB Base Classes Parity | 29 | 0 | 0 | 29 | 0 |
+| **M238** | Non-PHB Base Classes Parity | 21 | 0 | 0 | 21 | 0 |
 | **M239** | Prestige Classes Parity | 27 | 0 | 0 | 26 | 1 |
 | **M240** | Humanoid Races Parity | 0 | 0 | 0 | 0 | 0 |
 | **M241** | Non-Dragon Monster Races Parity | 0 | 0 | 0 | 0 | 0 |
@@ -98,11 +98,9 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 
 _0 automated findings — perform manual SRD spot-check during milestone audit._
 
-### M238 — Non-PHB Base Classes Parity (29 findings)
+### M238 — Non-PHB Base Classes Parity (21 findings)
 
-#### Pure JSON Fixes (29)
-
-<details><summary>Show all 29 pure json fixes findings</summary>
+#### Pure JSON Fixes (21)
 
 | Entry | Classification | Confidence | Code | Details |
 | --- | --- | --- | --- | --- |
@@ -122,21 +120,11 @@ _0 automated findings — perform manual SRD spot-check during milestone audit._
 | `classes/duskblade.spell_power_4` | `prose-only` | `high` | `prose_only_feature` | Class feature "duskblade.spell_power_4" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+4 bonus on checks to overcome SR after a successful melee hit.`)* |
 | `classes/duskblade.spell_power_5` | `prose-only` | `high` | `prose_only_feature` | Class feature "duskblade.spell_power_5" describes mechanics (numeric_modifier, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `+5 bonus on checks to overcome SR after a successful melee hit.`)* |
 | `classes/favoredsoul.energy_resistance_10` | `prose-only` | `high` | `prose_only_feature` | Class feature "favoredsoul.energy_resistance_10" describes mechanics (resistance) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain energy resistance 10 to a chosen energy type (5th, 10th, 15th).`)* |
-| `classes/incarnate.expanded_soulmeld_capacity_1` | `prose-only` | `high` | `prose_only_feature` | Class feature "incarnate.expanded_soulmeld_capacity_1" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Increase essentia capacity of your incarnate soulmelds by +1.`)* |
-| `classes/incarnate.expanded_soulmeld_capacity_2` | `prose-only` | `high` | `prose_only_feature` | Class feature "incarnate.expanded_soulmeld_capacity_2" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Increase essentia capacity of your incarnate soulmelds by +2.`)* |
-| `classes/incarnate.perfect_meldshaper` | `prose-only` | `high` | `prose_only_feature` | Class feature "incarnate.perfect_meldshaper" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Once per day treat all soulmelds as invested at maximum capacity.`)* |
-| `classes/incarnate.rapid_meldshaping` | `prose-only` | `high` | `prose_only_feature` | Class feature "incarnate.rapid_meldshaping" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unshape and reshape one soulmeld as a full-round action.`)* |
 | `classes/jesterbase.jesters_performance` | `prose-only` | `high` | `prose_only_feature` | Class feature "jesterbase.jesters_performance" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Use Perform checks to produce magical effects once per day per Jester level.`)* |
-| `classes/soulborn.incarnum_defense` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulborn.incarnum_defense" describes mechanics (immunity, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Gain an alignment-keyed immunity (fear for LG, paralysis for CG, exhaustion for`)* |
-| `classes/soulborn.share_incarnum_defense` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulborn.share_incarnum_defense" describes mechanics (immunity) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Share your Incarnum Defense immunity with adjacent allies.`)* |
 | `classes/soulknife.bladewind` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.bladewind" describes mechanics (bonus_or_penalty, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Strike all adjacent foes with a mind blade at your highest base attack bonus as`)* |
 | `classes/soulknife.free_draw` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.free_draw" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Materialize your mind blade as a free action once per round.`)* |
 | `classes/soulknife.knife_to_the_soul` | `prose-only` | `high` | `prose_only_feature` | Class feature "soulknife.knife_to_the_soul" describes mechanics (healing_or_damage) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Trade psychic strike dice for Intelligence, Wisdom, or Charisma damage on hit.`)* |
 | `classes/spellthief.steal_spell_grace` | `prose-only` | `high` | `prose_only_feature` | Class feature "spellthief.steal_spell_grace" describes mechanics (dice_expression, saving_throw, bonus_or_penalty, combat_rule) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Sacrifice 1d6 Sneak Attack damage to borrow a target's spell-related saving thro`)* |
-| `classes/totemist.rebind_totem_soulmeld` | `prose-only` | `high` | `prose_only_feature` | Class feature "totemist.rebind_totem_soulmeld" describes mechanics (usage_cadence, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `As a full-round action once per day, unbind your Totem soulmeld and bind another`)* |
-| `classes/totemist.totem_chakra_bind` | `prose-only` | `high` | `prose_only_feature` | Class feature "totemist.totem_chakra_bind" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction. *(evidence: `Unlock your Totem chakra bind (does not occupy a magic item slot) and increase t`)* |
-
-</details>
 
 ### M239 — Prestige Classes Parity (27 findings)
 
@@ -296,7 +284,7 @@ _None detected._
 
 | Target Milestone | Allowlisted Deferred Entries |
 | --- | ---: |
-| `M255.3` | 11 |
+| `M255.3` | 3 |
 | `M255.4` | 3 |
 | `M256` | 42 |
 

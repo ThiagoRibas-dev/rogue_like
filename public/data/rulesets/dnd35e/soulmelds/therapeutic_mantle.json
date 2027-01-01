@@ -1,0 +1,80 @@
+{
+  "therapeutic_mantle": {
+    "id": "therapeutic_mantle",
+    "name": "Therapeutic Mantle",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["shoulders"],
+    "alignmentDescriptors": [],
+    "description": "Amplifies restorative magic and grants a +2 insight bonus on Heal checks (+2 per invested essentia). Bound to the Shoulders chakra, grants disease immunity and bonuses on Fortitude saves against poison and disease (Magic of Incarnum p. 90).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_therapeutic_mantle",
+      "name": "Therapeutic Mantle",
+      "category": "su",
+      "description": "+2 insight on Heal checks (+2 per invested essentia) and Therapeutic Mend.",
+      "modifiers": [
+        {
+          "id": "therapeutic_mantle_heal",
+          "target": "skill:heal",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "therapeutic_mantle",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "therapeutic_mantle_mend",
+        "name": "Therapeutic Mend",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Draw restorative incarnum into yourself, healing 1d6 hit points.",
+        "spellEffectUnits": [
+          {
+            "unitId": "therapeutic_mend_heal",
+            "type": "healing",
+            "targetRole": "caster",
+            "dice": "1d6"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "shoulders": {
+        "description": "Grants immunity to disease and a +2 insight bonus (+1 per essentia) on Fortitude saves against poison and disease.",
+        "immunities": ["disease"],
+        "grantedTags": ["immune:disease"],
+        "modifiers": [
+          {
+            "id": "therapeutic_mantle_fort_affliction",
+            "target": "save_fort",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "therapeutic_mantle",
+              "multiplier": 1,
+              "flatOffset": 2
+            },
+            "type": "insight",
+            "condition": {
+              "effectTagsAny": ["effect:poison", "effect:disease"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

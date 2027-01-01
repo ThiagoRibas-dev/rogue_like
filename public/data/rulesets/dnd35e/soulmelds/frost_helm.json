@@ -1,0 +1,88 @@
+{
+  "frost_helm": {
+    "id": "frost_helm",
+    "name": "Frost Helm",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "crown"],
+    "alignmentDescriptors": [],
+    "description": "An icy crown of pale blue incarnum settles upon your head, granting cold endurance and cold resistance 5 (+5 per invested essentia). Bound to Crown, unleashes a stunning burst of frost; bound to Totem, grants a frost breath burst and bonus cold resistance (Magic of Incarnum p. 67).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_frost_helm",
+      "name": "Frost Helm",
+      "category": "su",
+      "description": "Cold endurance and cold resistance 5 (+5 per invested essentia).",
+      "grantedTags": ["trait:cold_endurance", "trait:endure_elements"],
+      "modifiers": [
+        {
+          "id": "frost_helm_cold_res",
+          "target": "energy_resistance:cold",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "frost_helm",
+            "multiplier": 5,
+            "flatOffset": 5
+          },
+          "type": "untyped"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "frost_helm_stunning_cold",
+        "name": "Frost Helm Stunning Cold",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 10,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 10,
+        "duration": "1 round",
+        "saveType": "fort",
+        "saveEffect": "partial",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "crown",
+        "description": "Unleash a 10-ft burst of freezing cold dealing 1d6 cold damage and stunning enemies for 1 round (Fortitude negates stun).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "frost_helm_cold_dmg",
+            "targetRole": "area_occupant",
+            "dice": "1d6",
+            "damageType": "cold"
+          },
+          {
+            "type": "condition",
+            "unitId": "frost_helm_stun",
+            "targetRole": "area_occupant",
+            "conditionId": "stunned",
+            "duration": "1 round"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Unlocks Stunning Cold burst (10-ft radius, 1d6 cold damage and stun 1 round on failed Fortitude save)."
+      },
+      "totem": {
+        "description": "Grants +10 cold resistance and +2 insight bonus on Fortitude saves against cold effects (Magic of Incarnum p. 67).",
+        "modifiers": [
+          {
+            "id": "frost_helm_totem_cold_res",
+            "target": "energy_resistance:cold",
+            "value": 10,
+            "type": "untyped"
+          },
+          {
+            "id": "frost_helm_totem_fort",
+            "target": "save_fort",
+            "value": 2,
+            "type": "insight"
+          }
+        ]
+      }
+    }
+  }
+}

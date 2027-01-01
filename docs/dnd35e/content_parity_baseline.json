@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "rulesetFilesScanned": 2245,
+  "rulesetFilesScanned": 2322,
   "rulesetDirCount": 21,
   "rulesetTopLevelCount": 12,
-  "unitsEvaluated": 3118,
+  "unitsEvaluated": 3271,
   "campaignsScanned": [
     "default",
     "dnd35e-crypt",
@@ -12,8 +12,8 @@
     "shroudgarde"
   ],
   "totalsByClassification": {
-    "wired": 2943,
-    "prose-only": 56,
+    "wired": 3104,
+    "prose-only": 48,
     "tag-or-schema-mismatch": 0,
     "missing-reference": 0,
     "intentionally-narrative": 119
@@ -21,7 +21,7 @@
   "totalsByMilestone": {
     "M236": 0,
     "M237": 0,
-    "M238": 29,
+    "M238": 21,
     "M239": 27,
     "M240": 0,
     "M241": 0,
@@ -37,23 +37,23 @@
     "M251": 0
   },
   "totalsByRemediation": {
-    "json-only": 55,
+    "json-only": 47,
     "engine-primitive-gap": 0,
     "schema-or-tag-alignment": 0,
     "cross-campaign-drift": 0,
     "manual-review": 1
   },
-  "allowlistedFindingsCount": 56,
+  "allowlistedFindingsCount": 48,
   "blockingFindingsCount": 0,
   "blockingCampaignDriftCount": 0,
   "registrySummaries": [
     {
       "registry": "classes",
-      "fileCount": 81,
-      "unitsScanned": 819,
+      "fileCount": 91,
+      "unitsScanned": 905,
       "countsByClassification": {
-        "wired": 704,
-        "prose-only": 56,
+        "wired": 798,
+        "prose-only": 48,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
         "intentionally-narrative": 59
@@ -265,10 +265,10 @@
     },
     {
       "registry": "races",
-      "fileCount": 179,
-      "unitsScanned": 179,
+      "fileCount": 183,
+      "unitsScanned": 183,
       "countsByClassification": {
-        "wired": 179,
+        "wired": 183,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -337,10 +337,10 @@
     },
     {
       "registry": "soulmelds",
-      "fileCount": 4,
-      "unitsScanned": 4,
+      "fileCount": 67,
+      "unitsScanned": 67,
       "countsByClassification": {
-        "wired": 4,
+        "wired": 67,
         "prose-only": 0,
         "tag-or-schema-mismatch": 0,
         "missing-reference": 0,
@@ -670,62 +670,6 @@
       "evidence": "Gain energy resistance 10 to a chosen energy type (5th, 10th, 15th)."
     },
     {
-      "id": "M238|classes|incarnate|expanded_soulmeld_capacity_1|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/incarnate.json",
-      "entryId": "incarnate",
-      "subKey": "expanded_soulmeld_capacity_1",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"incarnate.expanded_soulmeld_capacity_1\" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Increase essentia capacity of your incarnate soulmelds by +1."
-    },
-    {
-      "id": "M238|classes|incarnate|expanded_soulmeld_capacity_2|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/incarnate.json",
-      "entryId": "incarnate",
-      "subKey": "expanded_soulmeld_capacity_2",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"incarnate.expanded_soulmeld_capacity_2\" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Increase essentia capacity of your incarnate soulmelds by +2."
-    },
-    {
-      "id": "M238|classes|incarnate|perfect_meldshaper|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/incarnate.json",
-      "entryId": "incarnate",
-      "subKey": "perfect_meldshaper",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"incarnate.perfect_meldshaper\" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Once per day treat all soulmelds as invested at maximum capacity."
-    },
-    {
-      "id": "M238|classes|incarnate|rapid_meldshaping|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/incarnate.json",
-      "entryId": "incarnate",
-      "subKey": "rapid_meldshaping",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"incarnate.rapid_meldshaping\" describes mechanics (action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Unshape and reshape one soulmeld as a full-round action."
-    },
-    {
       "id": "M238|classes|jesterbase|jesters_performance|prose_only_feature",
       "milestone": "M238",
       "registry": "classes",
@@ -738,34 +682,6 @@
       "code": "prose_only_feature",
       "message": "Class feature \"jesterbase.jesters_performance\" describes mechanics (usage_cadence) with no backing modifiers, ruleOverrides, tags, or poolAction.",
       "evidence": "Use Perform checks to produce magical effects once per day per Jester level."
-    },
-    {
-      "id": "M238|classes|soulborn|incarnum_defense|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/soulborn.json",
-      "entryId": "soulborn",
-      "subKey": "incarnum_defense",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"soulborn.incarnum_defense\" describes mechanics (immunity, bonus_or_penalty) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Gain an alignment-keyed immunity (fear for LG, paralysis for CG, exhaustion for LE, ability penalties for CE)."
-    },
-    {
-      "id": "M238|classes|soulborn|share_incarnum_defense|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/soulborn.json",
-      "entryId": "soulborn",
-      "subKey": "share_incarnum_defense",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"soulborn.share_incarnum_defense\" describes mechanics (immunity) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Share your Incarnum Defense immunity with adjacent allies."
     },
     {
       "id": "M238|classes|soulknife|bladewind|prose_only_feature",
@@ -822,34 +738,6 @@
       "code": "prose_only_feature",
       "message": "Class feature \"spellthief.steal_spell_grace\" describes mechanics (dice_expression, saving_throw, bonus_or_penalty, combat_rule) with no backing modifiers, ruleOverrides, tags, or poolAction.",
       "evidence": "Sacrifice 1d6 Sneak Attack damage to borrow a target's spell-related saving throw bonus (Complete Adventurer p. 18)."
-    },
-    {
-      "id": "M238|classes|totemist|rebind_totem_soulmeld|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/totemist.json",
-      "entryId": "totemist",
-      "subKey": "rebind_totem_soulmeld",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"totemist.rebind_totem_soulmeld\" describes mechanics (usage_cadence, action_economy) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "As a full-round action once per day, unbind your Totem soulmeld and bind another shaped soulmeld to your Totem chakra."
-    },
-    {
-      "id": "M238|classes|totemist|totem_chakra_bind|prose_only_feature",
-      "milestone": "M238",
-      "registry": "classes",
-      "file": "rulesets/dnd35e/classes/totemist.json",
-      "entryId": "totemist",
-      "subKey": "totem_chakra_bind",
-      "classification": "prose-only",
-      "confidence": "high",
-      "remediation": "json-only",
-      "code": "prose_only_feature",
-      "message": "Class feature \"totemist.totem_chakra_bind\" describes mechanics (numeric_modifier) with no backing modifiers, ruleOverrides, tags, or poolAction.",
-      "evidence": "Unlock your Totem chakra bind (does not occupy a magic item slot) and increase the Essentia capacity of any soulmeld bound to your Totem cha"
     },
     {
       "id": "M239|classes|arcane_archer|arrow_of_death|prose_only_feature",

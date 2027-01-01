@@ -1,0 +1,69 @@
+{
+  "fellmist_robe": {
+    "id": "fellmist_robe",
+    "name": "Fellmist Robe",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["shoulders", "soul"],
+    "alignmentDescriptors": [],
+    "description": "Cloaks you in misty vapor granting concealment against ranged attacks (10% miss chance + 5% per invested essentia). Bound to Shoulders, applies concealment to melee attacks too; bound to Soul, grants 50% total concealment and gaze immunity (Magic of Incarnum p. 66).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_fellmist_robe",
+      "name": "Fellmist Robe",
+      "category": "su",
+      "description": "Concealment against ranged attacks (10% + 5% per invested essentia).",
+      "modifiers": [
+        {
+          "id": "fellmist_robe_ranged_miss",
+          "target": "miss_chance",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "fellmist_robe",
+            "multiplier": 5,
+            "flatOffset": 10
+          },
+          "type": "untyped",
+          "condition": {
+            "effectTagsAny": ["ranged", "attack:ranged"]
+          }
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "shoulders": {
+        "description": "Extends concealment miss chance (20% + 5% per invested essentia) to all incoming attacks.",
+        "grantedTags": ["trait:blurred"],
+        "modifiers": [
+          {
+            "id": "fellmist_robe_shoulders_miss",
+            "target": "miss_chance",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "fellmist_robe",
+              "multiplier": 5,
+              "flatOffset": 20
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "soul": {
+        "description": "Grants 50% total concealment miss chance against all attacks and immunity to gaze attacks.",
+        "immunities": ["gaze_attacks"],
+        "grantedTags": ["trait:blurred", "immune:gaze_attacks"],
+        "modifiers": [
+          {
+            "id": "fellmist_robe_soul_miss",
+            "target": "miss_chance",
+            "value": 50,
+            "type": "untyped"
+          }
+        ]
+      }
+    }
+  }
+}

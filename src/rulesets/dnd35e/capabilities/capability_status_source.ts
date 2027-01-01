@@ -8,6 +8,7 @@
  */
 
 import {
+  DND35E_INCARNUM_KEY,
   DND35E_MANEUVER_KEY,
   DND35E_PACT_KEY,
   DND35E_PSIONICS_KEY,
@@ -25,7 +26,7 @@ import type {
 
 /** Canonical D&D 3.5e active capability subsystem kind represented by a status effect. */
 export type CapabilityKind =
-  'spell' | 'psionic' | 'maneuver' | 'shadow_mystery' | 'truename_utterance' | 'vestige_ability';
+  'spell' | 'psionic' | 'maneuver' | 'shadow_mystery' | 'truename_utterance' | 'vestige_ability' | 'soulmeld_ability';
 
 /** Projected declarative capability metadata resolved from an active status `effectId` / `sourcePath`. */
 export interface ResolvedActiveStatusCapabilitySource {
@@ -219,6 +220,28 @@ export function resolveActiveStatusCapabilitySource(
         return buildCapabilitySourceFromBundleAndUnits({
           capabilityKind: 'vestige_ability',
           id: `${vestige.id}:${ability.abilityId}`,
+          name: ability.name,
+          classification: ability.abilityType,
+          effectBundle: ability.effectBundle,
+          effectUnits: ability.spellEffectUnits
+        });
+      }
+    }
+  }
+
+  // 4b. Soulmeld Granted Abilities (`soulmeld:<soulmeldId>:<abilityId>` or `soulmeld:<soulmeldId>/<abilityId>`)
+  const soulmeldRaw =
+    stripPrefix(effectId, DND35E_INCARNUM_KEY.EffectPrefixSoulmeld) ??
+    stripPrefix(sourcePath, DND35E_INCARNUM_KEY.EffectPrefixSoulmeld);
+  if (soulmeldRaw !== undefined) {
+    const [soulmeldId, abilityId] = soulmeldRaw.split(/[:/]/);
+    const soulmeld = soulmeldId ? sysContent.soulmelds?.[soulmeldId] : undefined;
+    if (soulmeld && abilityId) {
+      const ability = soulmeld.grantedAbilities?.find((a) => a.abilityId === abilityId);
+      if (ability) {
+        return buildCapabilitySourceFromBundleAndUnits({
+          capabilityKind: 'soulmeld_ability',
+          id: `${soulmeld.id}:${ability.abilityId}`,
           name: ability.name,
           classification: ability.abilityType,
           effectBundle: ability.effectBundle,

@@ -1,0 +1,390 @@
+{
+  "witchborn_binder": {
+    "id": "witchborn_binder",
+    "name": "Witchborn Binder",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 8,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "concentration",
+      "craft",
+      "gather_information",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_local",
+      "knowledge_planes",
+      "listen",
+      "profession",
+      "search",
+      "sense_motive",
+      "spellcraft",
+      "spot",
+      "survival"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 4
+        },
+        {
+          "type": "has_feat",
+          "featId": "track"
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_arcana",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "survival",
+          "minRanks": 4
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_class_level",
+              "classId": "incarnate",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "soulborn",
+              "minLevel": 4
+            },
+            {
+              "type": "has_feat",
+              "featId": "shape_soulmeld"
+            }
+          ]
+        }
+      ]
+    },
+    "featureDetails": {
+      "wb_incarnum_advancement": {
+        "id": "wb_incarnum_advancement",
+        "name": "Meldshaping Advancement (Incarnum)",
+        "category": "caster_advancement",
+        "description": "Advances an existing meldshaping class at Witchborn Binder levels 2-4 and 6-9 (7/10, Magic of Incarnum p. 158)."
+      },
+      "wb_mage_shackles": {
+        "id": "wb_mage_shackles",
+        "name": "Mage Shackles (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "3/day, manifest shackles of incarnum around an arcane foe within 30 ft, entangling them and imposing -2 to caster level for 5 rounds (Magic of Incarnum p. 158).",
+        "resourcePool": {
+          "poolId": "mage_shackles",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "mage_shackles_debuff",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 30,
+            "durationRounds": 5,
+            "modifiers": [
+              {
+                "id": "wb_shackles_cl_pen",
+                "target": "caster_level",
+                "value": -2,
+                "type": "untyped"
+              }
+            ],
+            "grantedTags": [
+              "condition:entangled"
+            ]
+          }
+        }
+      },
+      "wb_dispelling_orb": {
+        "id": "wb_dispelling_orb",
+        "name": "Dispelling Orb (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Project an orb of antimagic incarnum within 60 ft that suppresses target spellcasting (-4 caster level for 1 round; Magic of Incarnum p. 159).",
+        "resourcePool": {
+          "poolId": "dispelling_orb",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "dispelling_orb_debuff",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 60,
+            "durationRounds": 1,
+            "modifiers": [
+              {
+                "id": "wb_dispelling_orb_cl",
+                "target": "caster_level",
+                "value": -4,
+                "type": "untyped"
+              }
+            ]
+          }
+        }
+      },
+      "wb_royal_ward": {
+        "id": "wb_royal_ward",
+        "name": "Royal Ward (Su)",
+        "category": "su",
+        "description": "Gain a +2 insight bonus on saving throws against arcane and divine spells (Magic of Incarnum p. 159).",
+        "modifiers": [
+          {
+            "id": "wb_royal_ward_saves",
+            "target": "saves",
+            "value": 2,
+            "type": "insight",
+            "condition": {
+              "effectTagsAny": [
+                "spell",
+                "arcane",
+                "divine"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "feature:royal_ward"
+        ]
+      },
+      "wb_grim_integument": {
+        "id": "wb_grim_integument",
+        "name": "Grim Integument (Su)",
+        "category": "su",
+        "description": "Gain Spell Resistance 15 against hostile magic (Magic of Incarnum p. 159).",
+        "modifiers": [
+          {
+            "id": "wb_grim_integument_sr",
+            "target": "spell_resistance",
+            "value": 15,
+            "type": "untyped"
+          }
+        ]
+      },
+      "wb_meld_shield": {
+        "id": "wb_meld_shield",
+        "name": "Meld Shield (Su)",
+        "category": "su",
+        "description": "Gain Mettle: on a successful Fortitude or Will save against an effect with a partial outcome, negate it completely (Magic of Incarnum p. 160).",
+        "ruleOverrides": [
+          {
+            "id": "wb_meld_shield_mettle",
+            "ruleKey": "mettle_fort_will_negate",
+            "value": true,
+            "priority": 10
+          }
+        ],
+        "grantedTags": [
+          "feature:meld_shield",
+          "feature:mettle"
+        ]
+      },
+      "wb_spiritflay": {
+        "id": "wb_spiritflay",
+        "name": "Spiritflay (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "2/day, unleash a 60-ft ray of anti-arcane force dealing 1d6 damage per 2 HD (Magic of Incarnum p. 160).",
+        "resourcePool": {
+          "poolId": "spiritflay",
+          "maxBase": 2,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "ranged_touch_ray",
+            "rangeFt": 60,
+            "dicePerTwoHd": 1,
+            "maxDice": 10,
+            "dieSides": 6,
+            "damageType": "force",
+            "targetTagsAll": []
+          }
+        }
+      },
+      "wb_word_of_abrogation": {
+        "id": "wb_word_of_abrogation",
+        "name": "Word of Abrogation (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day as an immediate action within 60 ft, suppress a target's spellcasting and supernatural abilities for 1 round (Magic of Incarnum p. 160).",
+        "resourcePool": {
+          "poolId": "word_of_abrogation",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "immediate",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "word_of_abrogation_suppressed",
+            "targetMode": "chosen_enemy",
+            "rangeFt": 60,
+            "durationRounds": 1,
+            "grantedTags": [
+              "condition:antimagic_suppressed"
+            ]
+          }
+        }
+      },
+      "wb_antimagic_shackles": {
+        "id": "wb_antimagic_shackles",
+        "name": "Antimagic Shackles (Su)",
+        "category": "su",
+        "description": "Spell Resistance increases to 22 and Mage Shackles completely suppress cast spells (Magic of Incarnum p. 161).",
+        "modifiers": [
+          {
+            "id": "wb_antimagic_shackles_sr",
+            "target": "spell_resistance",
+            "value": 22,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:antimagic_shackles"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "wb_mage_shackles"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "wb_incarnum_advancement",
+          "wb_dispelling_orb"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "wb_incarnum_advancement",
+          "wb_royal_ward"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "wb_incarnum_advancement",
+          "wb_grim_integument"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 3,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 4,
+        "features": [
+          "wb_meld_shield"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 4,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "wb_incarnum_advancement",
+          "wb_spiritflay"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 5,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "wb_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "wb_incarnum_advancement",
+          "wb_word_of_abrogation"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 6,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "wb_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 7,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 7,
+        "features": [
+          "wb_antimagic_shackles"
+        ]
+      }
+    ]
+  }
+}

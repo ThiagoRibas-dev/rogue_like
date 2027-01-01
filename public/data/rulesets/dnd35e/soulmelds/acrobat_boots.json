@@ -1,0 +1,84 @@
+{
+  "acrobat_boots": {
+    "id": "acrobat_boots",
+    "name": "Acrobat Boots",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["feet"],
+    "alignmentDescriptors": [],
+    "description": "Grants a +2 competence bonus on Balance, Escape Artist, Jump, and Tumble checks (+2 per invested essentia). Bound to the Feet chakra, lets you fall safely and ignore difficult terrain (Magic of Incarnum p. 57).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_acrobat_boots",
+      "name": "Acrobat Boots",
+      "category": "su",
+      "description": "+2 competence on Balance, Escape Artist, Jump, and Tumble (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "acrobat_boots_balance",
+          "target": "skill:balance",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "acrobat_boots",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        },
+        {
+          "id": "acrobat_boots_escape_artist",
+          "target": "skill:escape_artist",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "acrobat_boots",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        },
+        {
+          "id": "acrobat_boots_jump",
+          "target": "skill:jump",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "acrobat_boots",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        },
+        {
+          "id": "acrobat_boots_tumble",
+          "target": "skill:tumble",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "acrobat_boots",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "feet": {
+        "description": "Reduces effective falling distance by 20 ft (+10 ft per essentia), always lands on your feet, and ignores difficult terrain.",
+        "grantedTags": ["trait:feather_fall"],
+        "ruleOverrides": [
+          {
+            "id": "acrobat_boots_feet_terrain",
+            "ruleKey": "ignore_difficult_terrain:all",
+            "value": true
+          }
+        ]
+      }
+    }
+  }
+}

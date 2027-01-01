@@ -1,0 +1,47 @@
+{
+  "crystal_helm": {
+    "id": "crystal_helm",
+    "name": "Crystal Helm",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["crown"],
+    "alignmentDescriptors": [],
+    "description": "Grants a +2 resistance bonus on Will saves against charm and compulsion effects and a +1 deflection bonus to AC per invested essentia. Bound to the Crown chakra, your melee attacks gain the force descriptor and strike incorporeal foes normally (Magic of Incarnum p. 62).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_crystal_helm",
+      "name": "Crystal Helm",
+      "category": "su",
+      "description": "+2 resistance on Will saves vs charm/compulsion and +1 deflection AC per invested essentia.",
+      "modifiers": [
+        {
+          "id": "crystal_helm_will_charm",
+          "target": "save_will",
+          "value": 2,
+          "type": "resistance",
+          "condition": {
+            "effectTagsAny": ["effect:mental_control", "descriptor:mind_affecting", "school:enchantment"]
+          }
+        },
+        {
+          "id": "crystal_helm_deflection_ac",
+          "target": "ac",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "crystal_helm",
+            "multiplier": 1,
+            "flatOffset": 0
+          },
+          "type": "deflection"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Melee attacks gain the force descriptor, bypassing incorporeal miss chance.",
+        "grantedTags": ["bypass:incorporeal", "trait:mind_shielding"]
+      }
+    }
+  }
+}

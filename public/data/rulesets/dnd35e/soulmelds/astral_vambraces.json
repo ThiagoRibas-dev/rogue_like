@@ -1,0 +1,89 @@
+{
+  "astral_vambraces": {
+    "id": "astral_vambraces",
+    "name": "Astral Vambraces",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["arms"],
+    "alignmentDescriptors": [],
+    "description": "Grants damage reduction 2/magic (+2 per invested essentia). Bound to the Arms chakra, grants two 1d6 slam natural attacks (Magic of Incarnum p. 59).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_astral_vambraces",
+      "name": "Astral Vambraces",
+      "category": "su",
+      "description": "DR 2/magic (+2 per invested essentia).",
+      "damageReduction": {
+        "amount": 2,
+        "bypassTags": ["magic"]
+      },
+      "modifiers": [
+        {
+          "id": "astral_vambraces_dr",
+          "target": "dr_amount",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "astral_vambraces",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "untyped"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "arms": {
+        "description": "Grants two secondary slam natural attacks dealing 1d6 bludgeoning damage (+1 enhancement per invested essentia).",
+        "grantedNaturalWeapons": [
+          {
+            "id": "astral_slam",
+            "name": "Astral Vambrace Slam",
+            "naturalType": "slam",
+            "count": 2,
+            "isPrimary": false,
+            "damageDice": "1d6",
+            "damageType": "bludgeoning",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "astral_vambraces"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "astral_slam_atk",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "astral_vambraces",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:astral_slam"]
+            }
+          },
+          {
+            "id": "astral_slam_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "astral_vambraces",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:astral_slam"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

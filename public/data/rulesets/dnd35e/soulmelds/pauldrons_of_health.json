@@ -1,0 +1,41 @@
+{
+  "pauldrons_of_health": {
+    "id": "pauldrons_of_health",
+    "name": "Pauldrons of Health",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["shoulders"],
+    "alignmentDescriptors": [],
+    "description": "Grants immunity to disease and a +1 insight bonus on Fortitude saving throws (+1 per invested essentia). Bound to the Shoulders chakra, grants immunity to poison (Magic of Incarnum p. 81).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_pauldrons_of_health",
+      "name": "Pauldrons of Health",
+      "category": "su",
+      "description": "Immunity to disease and +1 insight on Fortitude saves (+1 per invested essentia).",
+      "immunities": ["disease"],
+      "grantedTags": ["immune:disease"],
+      "modifiers": [
+        {
+          "id": "pauldrons_of_health_fort",
+          "target": "save_fort",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "pauldrons_of_health",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "shoulders": {
+        "description": "Grants immunity to all poisons.",
+        "immunities": ["poison"],
+        "grantedTags": ["immune:poison"]
+      }
+    }
+  }
+}

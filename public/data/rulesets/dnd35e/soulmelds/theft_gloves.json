@@ -1,0 +1,71 @@
+{
+  "theft_gloves": {
+    "id": "theft_gloves",
+    "name": "Theft Gloves",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["hands"],
+    "alignmentDescriptors": [],
+    "description": "Grants a +2 insight bonus on Disable Device, Open Lock, and Sleight of Hand checks (+2 per invested essentia). Bound to the Hands chakra, grants the trapfinding ability (Magic of Incarnum p. 90).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_theft_gloves",
+      "name": "Theft Gloves",
+      "category": "su",
+      "description": "+2 insight on Disable Device, Open Lock, and Sleight of Hand (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "theft_gloves_disable",
+          "target": "skill:disable_device",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "theft_gloves",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "insight"
+        },
+        {
+          "id": "theft_gloves_open_lock",
+          "target": "skill:open_lock",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "theft_gloves",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "insight"
+        },
+        {
+          "id": "theft_gloves_sleight",
+          "target": "skill:sleight_of_hand",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "theft_gloves",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "hands": {
+        "description": "Grants trapfinding as a rogue.",
+        "grantedTags": ["trait:trapfinding"],
+        "ruleOverrides": [
+          {
+            "id": "theft_gloves_trapfinding",
+            "ruleKey": "trapfinding",
+            "value": true
+          }
+        ]
+      }
+    }
+  }
+}

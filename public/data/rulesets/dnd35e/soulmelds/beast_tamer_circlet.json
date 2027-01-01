@@ -1,0 +1,76 @@
+{
+  "beast_tamer_circlet": {
+    "id": "beast_tamer_circlet",
+    "name": "Beast Tamer Circlet",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "crown"],
+    "alignmentDescriptors": [],
+    "description": "Incarnum weaves a shimmering bronze headband around your brow, granting a +2 insight bonus on Handle Animal checks (+2 per invested essentia). Bound to Crown, grants telepathic empathy with beasts; bound to Totem, grants +2 insight on saves against magical beasts and +1 insight on attacks against them per essentia (Magic of Incarnum p. 59).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_beast_tamer_circlet",
+      "name": "Beast Tamer Circlet",
+      "category": "su",
+      "description": "+2 insight bonus on Handle Animal checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "beast_tamer_handle_animal",
+          "target": "skill:handle_animal",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "beast_tamer_circlet",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Establishes telepathic empathy with animals and magical beasts and grants +2 insight on Diplomacy checks (Magic of Incarnum p. 59).",
+        "grantedTags": ["trait:telepathy"],
+        "modifiers": [
+          {
+            "id": "beast_tamer_crown_diplomacy",
+            "target": "skill:diplomacy",
+            "value": 2,
+            "type": "insight"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Grants a +2 insight bonus on saving throws against magical beasts and +1 insight bonus per essentia on attack rolls against animals and magical beasts.",
+        "modifiers": [
+          {
+            "id": "beast_tamer_totem_saves",
+            "target": "saves",
+            "value": 2,
+            "type": "insight",
+            "condition": {
+              "targetTagsAny": ["type:magical_beast", "type:animal"]
+            }
+          },
+          {
+            "id": "beast_tamer_totem_attack",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "beast_tamer_circlet",
+              "multiplier": 1,
+              "flatOffset": 1
+            },
+            "type": "insight",
+            "condition": {
+              "targetTagsAny": ["type:magical_beast", "type:animal"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

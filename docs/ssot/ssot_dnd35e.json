@@ -3708,6 +3708,21 @@
       "Do not hardcode Tome of Magic IDs in runtime resolvers outside system_content_tom_ids.ts."
     ]
   },
+  "src/rulesets/dnd35e/system_content_soulmeld_ids.ts": {
+    "domain": "D&D 3.5e: Content Loading & Validation",
+    "tier": "tier2_cartridge",
+    "responsibility": "Canonical D&D 3.5e Magic of Incarnum Soulmeld ID catalog imported by system_content_files.ts.",
+    "canonicalEntryPoints": [
+      "SOULMELD_IDS"
+    ],
+    "ownershipBoundary": {
+      "includes": "SOULMELD_IDS string registry for all 67 Magic of Incarnum soulmelds.",
+      "excludes": "Schema validation or incarnum runtime resolution."
+    },
+    "antiPatterns": [
+      "Do not hardcode soulmeld ID arrays inside system_content_files.ts."
+    ]
+  },
   "src/rulesets/dnd35e/magic/energy_affinity.ts": {
     "domain": "D&D 3.5e: Magic & Spellcasting",
     "tier": "tier2_cartridge",

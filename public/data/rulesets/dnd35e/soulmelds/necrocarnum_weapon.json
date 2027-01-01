@@ -1,0 +1,75 @@
+{
+  "necrocarnum_weapon": {
+    "id": "necrocarnum_weapon",
+    "name": "Necrocarnum Weapon",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["hands"],
+    "alignmentDescriptors": ["evil"],
+    "description": "Wisps of black-blue necrocarnum wreathe your weapon, granting a +1 profane bonus on attack and damage rolls against good creatures (+1 per invested essentia). Bound to Hands, empowers your strikes with devastating profane damage against good foes (Magic of Incarnum p. 81).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_necrocarnum_weapon",
+      "name": "Necrocarnum Weapon",
+      "category": "su",
+      "description": "+1 profane bonus on attack and damage rolls vs good creatures (+1 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "necrocarnum_weapon_atk_vs_good",
+          "target": "attack",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_weapon",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "profane",
+          "condition": {
+            "targetTagsAny": ["alignment:good"]
+          }
+        },
+        {
+          "id": "necrocarnum_weapon_dmg_vs_good",
+          "target": "damage",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "necrocarnum_weapon",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "profane",
+          "condition": {
+            "targetTagsAny": ["alignment:good"]
+          }
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "hands": {
+        "description": "Infuses wielded weapons with evil necrocarnum, dealing +3 profane damage per invested essentia against good creatures (Magic of Incarnum p. 81).",
+        "grantedTags": ["weapon:evil"],
+        "modifiers": [
+          {
+            "id": "necrocarnum_weapon_hands_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "necrocarnum_weapon",
+              "multiplier": 3,
+              "flatOffset": 3
+            },
+            "type": "profane",
+            "condition": {
+              "targetTagsAny": ["alignment:good"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

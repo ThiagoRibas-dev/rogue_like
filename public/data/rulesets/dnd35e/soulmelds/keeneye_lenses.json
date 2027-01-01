@@ -1,0 +1,50 @@
+{
+  "keeneye_lenses": {
+    "id": "keeneye_lenses",
+    "name": "Keeneye Lenses",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["brow"],
+    "alignmentDescriptors": [],
+    "description": "Grants a +4 insight bonus on Spot checks (+2 per invested essentia). Bound to the Brow chakra, grants continuous see invisibility (Magic of Incarnum p. 73).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_keeneye_lenses",
+      "name": "Keeneye Lenses",
+      "category": "su",
+      "description": "+4 insight bonus on Spot checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "keeneye_lenses_spot",
+          "target": "skill:spot",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "keeneye_lenses",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "brow": {
+        "description": "Grants continuous see invisibility, allowing you to perceive invisible creatures and objects.",
+        "grantedTags": ["senses:see_invisibility"],
+        "ruleOverrides": [
+          {
+            "id": "keeneye_lenses_see_invis",
+            "ruleKey": "see_invisibility_active",
+            "value": true
+          },
+          {
+            "id": "keeneye_lenses_suppress_invis",
+            "ruleKey": "suppress_target_invisibility",
+            "value": true
+          }
+        ]
+      }
+    }
+  }
+}

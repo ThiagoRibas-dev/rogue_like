@@ -1,0 +1,78 @@
+{
+  "cerulean_sandals": {
+    "id": "cerulean_sandals",
+    "name": "Cerulean Sandals",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["feet"],
+    "alignmentDescriptors": [],
+    "description": "Allows you to walk across water and grants a +5 ft insight bonus to land speed per invested essentia. Bound to the Feet chakra, grants freedom of movement and short-range dimensional stepping (Magic of Incarnum p. 61).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_cerulean_sandals",
+      "name": "Cerulean Sandals",
+      "category": "su",
+      "description": "+5 ft insight bonus to land speed per invested essentia.",
+      "modifiers": [
+        {
+          "id": "cerulean_sandals_speed",
+          "target": "speed:land",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "cerulean_sandals",
+            "multiplier": 5,
+            "flatOffset": 0
+          },
+          "type": "insight"
+        }
+      ],
+      "ruleOverrides": [
+        {
+          "id": "cerulean_sandals_ice_snow",
+          "ruleKey": "ignore_difficult_terrain:snow_ice",
+          "value": true
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "cerulean_dimension_step",
+        "name": "Cerulean Dimension Step",
+        "abilityType": "su",
+        "actionCost": "move",
+        "rangeFt": 30,
+        "targetScope": "self",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "feet",
+        "description": "Step through space up to 30 ft as a move action (Feet bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "cerulean_step_transit",
+            "type": "planar_transit",
+            "targetRole": "caster",
+            "transitKind": "short_range_teleport",
+            "maxRangeFt": 30,
+            "endsCasterTurnAfterTransit": false
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "feet": {
+        "description": "Grants freedom of movement and unlocks Cerulean Dimension Step.",
+        "grantedTags": ["trait:freedom_of_movement"],
+        "ruleOverrides": [
+          {
+            "id": "cerulean_sandals_all_terrain",
+            "ruleKey": "ignore_difficult_terrain:all",
+            "value": true
+          }
+        ]
+      }
+    }
+  }
+}

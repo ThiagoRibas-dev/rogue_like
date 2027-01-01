@@ -1,0 +1,49 @@
+{
+  "spellward_shirt": {
+    "id": "spellward_shirt",
+    "name": "Spellward Shirt",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["heart"],
+    "alignmentDescriptors": [],
+    "description": "Grants spell resistance equal to 5 + 4 per invested essentia. Bound to the Heart chakra, grants a +4 insight bonus on saving throws against spells and spell-like effects (Magic of Incarnum p. 89).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_spellward_shirt",
+      "name": "Spellward Shirt",
+      "category": "su",
+      "description": "Spell resistance 5 (+4 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "spellward_shirt_sr",
+          "target": "spell_resistance",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "spellward_shirt",
+            "multiplier": 4,
+            "flatOffset": 5
+          },
+          "type": "untyped"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "heart": {
+        "description": "Grants a +4 insight bonus on saving throws against spells and magical effects.",
+        "grantedTags": ["trait:mind_shielding"],
+        "modifiers": [
+          {
+            "id": "spellward_shirt_heart_saves",
+            "target": "saves",
+            "value": 4,
+            "type": "insight",
+            "condition": {
+              "effectTagsAny": ["spell", "magic"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

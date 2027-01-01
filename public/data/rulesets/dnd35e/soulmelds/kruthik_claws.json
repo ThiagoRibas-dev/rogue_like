@@ -1,0 +1,146 @@
+{
+  "kruthik_claws": {
+    "id": "kruthik_claws",
+    "name": "Kruthik Claws",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "hands", "shoulders"],
+    "alignmentDescriptors": [],
+    "description": "Yellow-brown chitinous blades sheath your forearms, granting a +4 competence bonus on Hide and Move Silently checks (+2 per invested essentia). Bound to Hands, grants +4 competence on Climb and +1 damage/essentia; bound to Shoulders, grants acid resistance and natural armor; bound to Totem, grants two 1d6 claw natural attacks (Magic of Incarnum p. 75).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_kruthik_claws",
+      "name": "Kruthik Claws",
+      "category": "su",
+      "description": "+4 competence bonus on Hide and Move Silently checks (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "kruthik_claws_hide",
+          "target": "skill:hide",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "kruthik_claws",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "competence"
+        },
+        {
+          "id": "kruthik_claws_move_silently",
+          "target": "skill:move_silently",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "kruthik_claws",
+            "multiplier": 2,
+            "flatOffset": 4
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Grants two 1d6 secondary claw natural attacks gaining +1 enhancement on attack and damage rolls per invested essentia (Magic of Incarnum p. 75).",
+        "grantedNaturalWeapons": [
+          {
+            "id": "kruthik_claw",
+            "name": "Kruthik Claw",
+            "naturalType": "claw",
+            "count": 2,
+            "isPrimary": false,
+            "damageDice": "1d6",
+            "damageType": "slashing",
+            "critThreatMin": 20,
+            "critMultiplier": 2,
+            "limbGroupId": "kruthik_claw"
+          }
+        ],
+        "modifiers": [
+          {
+            "id": "kruthik_claw_atk",
+            "target": "strike_attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "kruthik_claws",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:kruthik_claw"]
+            }
+          },
+          {
+            "id": "kruthik_claw_dmg",
+            "target": "strike_damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "kruthik_claws",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "enhancement",
+            "condition": {
+              "effectTagsAny": ["weapon:kruthik_claw"]
+            }
+          }
+        ]
+      },
+      "hands": {
+        "description": "Grants +4 competence on Climb checks and +1 untyped damage per invested essentia.",
+        "modifiers": [
+          {
+            "id": "kruthik_hands_climb",
+            "target": "skill:climb",
+            "value": 4,
+            "type": "competence"
+          },
+          {
+            "id": "kruthik_hands_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "kruthik_claws",
+              "multiplier": 1,
+              "flatOffset": 1
+            },
+            "type": "untyped"
+          }
+        ]
+      },
+      "shoulders": {
+        "description": "Grants acid resistance 10 (+5 per invested essentia) and +2 natural armor to AC.",
+        "modifiers": [
+          {
+            "id": "kruthik_shoulders_acid_res",
+            "target": "energy_resistance:acid",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "kruthik_claws",
+              "multiplier": 5,
+              "flatOffset": 10
+            },
+            "type": "untyped"
+          },
+          {
+            "id": "kruthik_shoulders_na",
+            "target": "ac",
+            "value": 2,
+            "type": "natural_armor"
+          }
+        ]
+      }
+    }
+  }
+}

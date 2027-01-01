@@ -1,0 +1,104 @@
+{
+  "dissolving_spittle": {
+    "id": "dissolving_spittle",
+    "name": "Dissolving Spittle",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "totemist"],
+    "chakras": ["throat", "totem"],
+    "alignmentDescriptors": [],
+    "description": "Spit a glob of acid as a ranged touch attack up to 30 ft dealing 1d6 acid damage (+1d6 per invested essentia). Bound to Throat, acid burns again next round; bound to Totem, acid splashes nearby foes at extended range (Magic of Incarnum p. 64).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_dissolving_spittle",
+      "name": "Dissolving Spittle",
+      "category": "su",
+      "description": "Grants Dissolving Spittle ranged acid touch attack.",
+      "modifiers": []
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "dissolving_spittle_acid",
+        "name": "Dissolving Spittle",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Ranged touch attack dealing 1d6 acid damage.",
+        "spellEffectUnits": [
+          {
+            "unitId": "dissolving_spittle_dmg",
+            "type": "damage",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "acid"
+          }
+        ]
+      },
+      {
+        "abilityId": "dissolving_spittle_throat_burn",
+        "name": "Lingering Acid Spittle",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "enemy",
+        "duration": "1 round",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "throat",
+        "description": "Ranged touch attack dealing 1d6 acid damage plus 1d6 lingering acid damage on the following round (Throat bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "dissolving_spittle_throat_dmg",
+            "type": "damage",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "acid",
+            "ongoingBurnOnFailedSave": {
+              "damageDice": "1d6",
+              "damageType": "acid",
+              "durationRounds": 1,
+              "statusId": "burning",
+              "displayName": "Lingering Acid"
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "dissolving_spittle_totem_splash",
+        "name": "Splash Acid Spittle",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 60,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 5,
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "totem",
+        "description": "Hurl corrosive spittle up to 60 ft, splashing 2d6 acid damage in a 5-ft burst (Totem bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "dissolving_spittle_splash_dmg",
+            "type": "damage",
+            "targetRole": "area_occupant",
+            "dice": "2d6",
+            "damageType": "acid"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "throat": {
+        "description": "Unlocks Lingering Acid Spittle dealing follow-up acid damage on the next round."
+      },
+      "totem": {
+        "description": "Extends spittle range to 60 ft and unlocks Splash Acid Spittle."
+      }
+    }
+  }
+}

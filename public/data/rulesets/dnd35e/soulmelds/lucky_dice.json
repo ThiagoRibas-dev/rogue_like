@@ -1,0 +1,137 @@
+{
+  "lucky_dice": {
+    "id": "lucky_dice",
+    "name": "Lucky Dice",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["hands"],
+    "alignmentDescriptors": [],
+    "description": "As a swift action, roll ghostly azure dice to gain a +1 luck bonus on attack rolls, damage rolls, saving throws, or skill checks for 1 round. Bound to the Hands chakra, shares this luck with nearby allies (Magic of Incarnum p. 77).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_lucky_dice",
+      "name": "Lucky Dice",
+      "category": "su",
+      "description": "Grants Lucky Roll swift ability.",
+      "modifiers": []
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "lucky_dice_roll",
+        "name": "Roll Lucky Dice",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "rangeFt": 0,
+        "targetScope": "self",
+        "duration": "1 round",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Gain a +1 luck bonus on attack rolls, damage rolls, saving throws, and skill checks for 1 round.",
+        "spellEffectUnits": [
+          {
+            "unitId": "lucky_dice_self_buff",
+            "type": "stat_bundle",
+            "targetRole": "caster",
+            "effectBundle": {
+              "bundleId": "lucky_dice_self_bundle",
+              "name": "Lucky Dice",
+              "category": "su",
+              "modifiers": [
+                {
+                  "id": "lucky_dice_atk",
+                  "target": "attack",
+                  "value": 1,
+                  "type": "luck"
+                },
+                {
+                  "id": "lucky_dice_dmg",
+                  "target": "damage",
+                  "value": 1,
+                  "type": "luck"
+                },
+                {
+                  "id": "lucky_dice_saves",
+                  "target": "saves",
+                  "value": 1,
+                  "type": "luck"
+                },
+                {
+                  "id": "lucky_dice_skills",
+                  "target": "skill_all",
+                  "value": 1,
+                  "type": "luck"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "abilityId": "lucky_dice_aura",
+        "name": "Lucky Dice Aura",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "rangeFt": 30,
+        "targetScope": "area_allies",
+        "areaRadiusFt": 30,
+        "duration": "1 round",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "hands",
+        "description": "Grant allies within 30 ft a +1 luck bonus on attack rolls, damage rolls, and saving throws for 1 round (Hands bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "lucky_dice_ally_buff",
+            "type": "stat_bundle",
+            "targetRole": "area_occupant",
+            "effectBundle": {
+              "bundleId": "lucky_dice_ally_bundle",
+              "name": "Lucky Dice Aura",
+              "category": "su",
+              "modifiers": [
+                {
+                  "id": "lucky_dice_ally_atk",
+                  "target": "attack",
+                  "value": 1,
+                  "type": "luck"
+                },
+                {
+                  "id": "lucky_dice_ally_dmg",
+                  "target": "damage",
+                  "value": 1,
+                  "type": "luck"
+                },
+                {
+                  "id": "lucky_dice_ally_saves",
+                  "target": "saves",
+                  "value": 1,
+                  "type": "luck"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "hands": {
+        "description": "Grants a continuous +1 luck bonus on saving throws and attack rolls, and unlocks Lucky Dice Aura.",
+        "modifiers": [
+          {
+            "id": "lucky_dice_hands_saves",
+            "target": "saves",
+            "value": 1,
+            "type": "luck"
+          },
+          {
+            "id": "lucky_dice_hands_atk",
+            "target": "attack",
+            "value": 1,
+            "type": "luck"
+          }
+        ]
+      }
+    }
+  }
+}

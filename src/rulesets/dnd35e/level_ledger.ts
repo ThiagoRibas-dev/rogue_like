@@ -84,7 +84,8 @@ export function rebuildActorStateFromLevelHistory(
     sysContent.feats,
     undefined,
     classFeatureSelections,
-    hasClassFeatureChoiceValues ? mergedClassFeatureChoiceValues : undefined
+    hasClassFeatureChoiceValues ? mergedClassFeatureChoiceValues : undefined,
+    currentData.alignment
   );
 
   const domRes = resolveCumulativeDomainsAndDevotionTrades(

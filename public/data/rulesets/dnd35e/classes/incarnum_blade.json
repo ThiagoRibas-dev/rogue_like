@@ -1,0 +1,319 @@
+{
+  "incarnum_blade": {
+    "id": "incarnum_blade",
+    "name": "Incarnum Blade",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 5,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "classSkills": [
+      "climb",
+      "concentration",
+      "craft",
+      "craft_weaponsmithing",
+      "intimidate",
+      "jump",
+      "knowledge_arcana",
+      "knowledge_planes",
+      "profession",
+      "ride",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "min_bab",
+          "minBab": 5
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "craft_weaponsmithing",
+          "minRanks": 4
+        },
+        {
+          "type": "has_feat",
+          "featId": "weapon_focus"
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_feat_count",
+              "featCategory": "incarnum",
+              "minCount": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "incarnate",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "soulborn",
+              "minLevel": 6
+            }
+          ]
+        }
+      ]
+    },
+    "essentiaPoolBonus": 1,
+    "essentiaReceptacles": [
+      {
+        "receptacleId": "class:blademeld",
+        "label": "Blademeld (+Atk/Dmg)",
+        "lockUntilRest": false,
+        "capacityBonus": 0,
+        "perPointModifiers": [
+          {
+            "id": "ib_blademeld_per_point_atk",
+            "target": "attack",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:blademeld",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "insight"
+          },
+          {
+            "id": "ib_blademeld_per_point_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "class:blademeld",
+              "multiplier": 1,
+              "flatOffset": 0
+            },
+            "type": "insight"
+          }
+        ],
+        "perPointTags": [
+          "bypass:magic"
+        ]
+      }
+    ],
+    "featureDetails": {
+      "ib_blademeld": {
+        "id": "ib_blademeld",
+        "name": "Blademeld (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Bind incarnum energy directly into your Weapon Focus weapon, treating it as a magical soulmeld receptacle (Magic of Incarnum p. 112).",
+        "grantedTags": [
+          "feature:blademeld",
+          "bypass:magic"
+        ],
+        "resourcePool": {
+          "poolId": "blademeld",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "blademeld_active",
+            "durationRounds": 10,
+            "isPermanent": true,
+            "modifiers": [
+              {
+                "id": "ib_blademeld_atk",
+                "target": "attack",
+                "value": 1,
+                "type": "insight"
+              },
+              {
+                "id": "ib_blademeld_dmg",
+                "target": "damage",
+                "value": 1,
+                "type": "insight"
+              }
+            ],
+            "grantedTags": [
+              "attack:aligned_strike",
+              "bypass:magic"
+            ]
+          }
+        }
+      },
+      "ib_rebind_blademeld": {
+        "id": "ib_rebind_blademeld",
+        "name": "Rebind Blademeld (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Reconfigure your blademeld chakra effect mid-battle (1/day at 2nd, 2/day at 4th; Magic of Incarnum p. 113).",
+        "resourcePool": {
+          "poolId": "rebind_blademeld",
+          "maxBase": 0,
+          "maxByClassLevel": {
+            "2": 1,
+            "3": 1,
+            "4": 2,
+            "5": 2
+          },
+          "refreshCycle": "rest_8h",
+          "actionCost": "swift",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "rebind_blademeld_surge",
+            "durationRounds": 5,
+            "modifiers": [
+              {
+                "id": "ib_rebind_dmg",
+                "target": "damage",
+                "value": 2,
+                "type": "insight"
+              }
+            ]
+          }
+        }
+      },
+      "ib_crown_blademeld": {
+        "id": "ib_crown_blademeld",
+        "name": "Blademeld (Crown Chakra) (Su)",
+        "category": "su",
+        "description": "Channel Crown chakra energy through your blademeld for a +2 insight bonus on Will saves against mind-affecting effects (Magic of Incarnum p. 113).",
+        "modifiers": [
+          {
+            "id": "ib_crown_will",
+            "target": "will",
+            "value": 2,
+            "type": "insight",
+            "condition": {
+              "effectTagsAny": [
+                "mind_affecting"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "feature:blademeld_crown"
+        ]
+      },
+      "ib_arms_blademeld": {
+        "id": "ib_arms_blademeld",
+        "name": "Blademeld (Arms Chakra) (Su)",
+        "category": "su",
+        "description": "Channel Arms chakra precision through your blademeld (+1 insight bonus on attack and combat maneuver rolls; Magic of Incarnum p. 113).",
+        "modifiers": [
+          {
+            "id": "ib_arms_atk",
+            "target": "attack",
+            "value": 1,
+            "type": "insight"
+          }
+        ],
+        "grantedTags": [
+          "feature:blademeld_arms"
+        ]
+      },
+      "ib_throat_blademeld": {
+        "id": "ib_throat_blademeld",
+        "name": "Blademeld (Throat Chakra) (Su)",
+        "category": "su",
+        "description": "Channel Throat chakra power on critical hits to sicken struck foes (Magic of Incarnum p. 114).",
+        "grantedTags": [
+          "feature:blademeld_throat"
+        ],
+        "weaponStrikeRiders": [
+          {
+            "kind": "crit_gated_save",
+            "id": "ib_throat_crit_sicken",
+            "requireCritical": true,
+            "saveType": "fort",
+            "dcBase": 10,
+            "dcHalfHd": true,
+            "dcAbility": "con",
+            "conditionId": "sickened",
+            "durationRounds": 3,
+            "effectTags": []
+          }
+        ]
+      },
+      "ib_blademeld_mastery": {
+        "id": "ib_blademeld_mastery",
+        "name": "Blademeld Mastery (Su)",
+        "category": "su",
+        "description": "Channel two blademeld chakra effects simultaneously and overcome adamantine damage reduction (Magic of Incarnum p. 114).",
+        "grantedTags": [
+          "feature:blademeld_mastery",
+          "bypass:adamantine"
+        ],
+        "modifiers": [
+          {
+            "id": "ib_mastery_dmg",
+            "target": "damage",
+            "value": 2,
+            "type": "insight"
+          }
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "ib_blademeld"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "ib_rebind_blademeld",
+          "ib_crown_blademeld"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "ib_arms_blademeld"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "ib_rebind_blademeld",
+          "ib_throat_blademeld"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "ib_blademeld_mastery"
+        ]
+      }
+    ]
+  }
+}

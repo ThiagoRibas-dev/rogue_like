@@ -1,0 +1,62 @@
+{
+  "silvertongue_mask": {
+    "id": "silvertongue_mask",
+    "name": "Silvertongue Mask",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate"],
+    "chakras": ["crown", "brow"],
+    "alignmentDescriptors": [],
+    "description": "Grants a +2 insight bonus on Bluff and Diplomacy checks (+2 per invested essentia). Bound to Crown, grants comprehension of all languages; bound to Brow, sharpens insight into motives (Magic of Incarnum p. 87).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_silvertongue_mask",
+      "name": "Silvertongue Mask",
+      "category": "su",
+      "description": "+2 insight on Bluff and Diplomacy (+2 per invested essentia).",
+      "modifiers": [
+        {
+          "id": "silvertongue_mask_bluff",
+          "target": "skill:bluff",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "silvertongue_mask",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "insight"
+        },
+        {
+          "id": "silvertongue_mask_diplomacy",
+          "target": "skill:diplomacy",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "silvertongue_mask",
+            "multiplier": 2,
+            "flatOffset": 2
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "crown": {
+        "description": "Grants comprehension of all spoken and written languages.",
+        "grantedTags": ["lang:comprehend_all"]
+      },
+      "brow": {
+        "description": "Grants a +4 insight bonus on Sense Motive checks.",
+        "modifiers": [
+          {
+            "id": "silvertongue_mask_brow_sense_motive",
+            "target": "skill:sense_motive",
+            "value": 4,
+            "type": "insight"
+          }
+        ]
+      }
+    }
+  }
+}

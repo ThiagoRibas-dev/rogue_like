@@ -1,0 +1,109 @@
+{
+  "gorgon_mask": {
+    "id": "gorgon_mask",
+    "name": "Gorgon Mask",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "brow", "throat"],
+    "alignmentDescriptors": [],
+    "description": "Iron-gray plates of incarnum form a horned mask, granting stability and +1 competence on Fortitude saves (+1 per invested essentia). Bound to Brow, grants darkvision 60 ft; bound to Throat, exhales slowing mist; bound to Totem, exhales a petrifying breath weapon (Magic of Incarnum p. 68).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_gorgon_mask",
+      "name": "Gorgon Mask",
+      "category": "su",
+      "description": "Stability and +1 competence bonus on Fortitude saves (+1 per invested essentia).",
+      "grantedTags": ["trait:stability"],
+      "modifiers": [
+        {
+          "id": "gorgon_mask_fort",
+          "target": "save_fort",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "gorgon_mask",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "competence"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "gorgon_petrifying_breath",
+        "name": "Gorgon Petrifying Breath",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 30,
+        "duration": "1 round",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "totem",
+        "description": "Exhale a cone of green petrifying gas; foes that fail a Fortitude save are petrified for 1 round.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "gorgon_petrify_unit",
+            "targetRole": "area_occupant",
+            "conditionId": "petrified",
+            "duration": "1 round"
+          }
+        ]
+      },
+      {
+        "abilityId": "gorgon_slowing_breath",
+        "name": "Gorgon Slowing Breath",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 30,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 30,
+        "duration": "3 rounds",
+        "saveType": "fort",
+        "saveEffect": "negates",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "throat",
+        "description": "Exhale a cloud of slowing vapor; foes that fail a Fortitude save are slowed for 3 rounds.",
+        "spellEffectUnits": [
+          {
+            "type": "condition",
+            "unitId": "gorgon_slow_unit",
+            "targetRole": "area_occupant",
+            "conditionId": "slowed",
+            "duration": "3 rounds"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "totem": {
+        "description": "Unlocks Gorgon Petrifying Breath (30-ft cone, Fortitude negates petrification for 1 round)."
+      },
+      "throat": {
+        "description": "Unlocks Gorgon Slowing Breath (30-ft cone, Fortitude negates slow for 3 rounds)."
+      },
+      "brow": {
+        "description": "Grants darkvision 60 ft and +2 natural armor to AC (Magic of Incarnum p. 68).",
+        "grantedTags": ["trait:darkvision"],
+        "modifiers": [
+          {
+            "id": "gorgon_brow_darkvision",
+            "target": "sense_range:darkvision",
+            "value": 60,
+            "type": "untyped"
+          },
+          {
+            "id": "gorgon_brow_ac",
+            "target": "ac",
+            "value": 2,
+            "type": "natural_armor"
+          }
+        ]
+      }
+    }
+  }
+}

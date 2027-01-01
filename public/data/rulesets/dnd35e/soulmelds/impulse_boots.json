@@ -1,0 +1,39 @@
+{
+  "impulse_boots": {
+    "id": "impulse_boots",
+    "name": "Impulse Boots",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["feet"],
+    "alignmentDescriptors": [],
+    "description": "Grants uncanny dodge and a +1 insight bonus on Reflex saves (+1 per invested essentia). Bound to the Feet chakra, grants evasion (Magic of Incarnum p. 71).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_impulse_boots",
+      "name": "Impulse Boots",
+      "category": "su",
+      "description": "Uncanny dodge and +1 insight on Reflex saves (+1 per invested essentia).",
+      "grantedTags": ["feature:uncanny_dodge"],
+      "modifiers": [
+        {
+          "id": "impulse_boots_ref",
+          "target": "save_ref",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "impulse_boots",
+            "multiplier": 1,
+            "flatOffset": 1
+          },
+          "type": "insight"
+        }
+      ]
+    },
+    "boundEffectsByChakra": {
+      "feet": {
+        "description": "Grants evasion against Reflex saving throws.",
+        "grantedTags": ["feature:evasion"]
+      }
+    }
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "phoenix_belt": {
+    "id": "phoenix_belt",
+    "name": "Phoenix Belt",
+    "sourceOrigin": "non_srd",
+    "classLists": ["totemist"],
+    "chakras": ["totem", "waist"],
+    "alignmentDescriptors": [],
+    "description": "Bands of fiery orange-red incarnum wrap around your waist, granting Endure Elements and fire resistance 5 (+5 per invested essentia). Bound to Waist, grants immunity to fire; bound to Totem, unleashes a burst of phoenix flame (Magic of Incarnum p. 83).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_phoenix_belt",
+      "name": "Phoenix Belt",
+      "category": "su",
+      "description": "Endure Elements and fire resistance 5 (+5 per invested essentia).",
+      "grantedTags": ["trait:endure_elements", "trait:heat_endurance"],
+      "modifiers": [
+        {
+          "id": "phoenix_belt_fire_res",
+          "target": "energy_resistance:fire",
+          "value": 0,
+          "valueFormula": {
+            "kind": "allocated_points",
+            "poolId": "essentia",
+            "receptacleId": "phoenix_belt",
+            "multiplier": 5,
+            "flatOffset": 5
+          },
+          "type": "untyped"
+        }
+      ]
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "phoenix_flame_burst",
+        "name": "Phoenix Flame Burst",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 10,
+        "targetScope": "area_enemies",
+        "areaRadiusFt": 10,
+        "duration": "instantaneous",
+        "saveType": "ref",
+        "saveEffect": "half",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "totem",
+        "description": "Erupt in a 10-ft burst of phoenix fire dealing 2d6 fire damage to adjacent foes (Reflex half).",
+        "spellEffectUnits": [
+          {
+            "type": "damage",
+            "unitId": "phoenix_flame_dmg",
+            "targetRole": "area_occupant",
+            "dice": "2d6",
+            "damageType": "fire"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "waist": {
+        "description": "Grants immunity to fire and a +2 competence bonus on Reflex saves (Magic of Incarnum p. 83).",
+        "immunities": ["fire"],
+        "grantedTags": ["immune:fire"],
+        "modifiers": [
+          {
+            "id": "phoenix_belt_waist_ref",
+            "target": "save_ref",
+            "value": 2,
+            "type": "competence"
+          }
+        ]
+      },
+      "totem": {
+        "description": "Unlocks Phoenix Flame Burst (10-ft radius, 2d6 fire, Reflex half) and grants +1 natural armor to AC.",
+        "modifiers": [
+          {
+            "id": "phoenix_belt_totem_na",
+            "target": "ac",
+            "value": 1,
+            "type": "natural_armor"
+          }
+        ]
+      }
+    }
+  }
+}

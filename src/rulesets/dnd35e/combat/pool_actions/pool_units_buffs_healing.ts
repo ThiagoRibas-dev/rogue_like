@@ -269,11 +269,15 @@ export const aoeAllyBuffUnit: PoolActionUnit<'aoe_ally_buff'> = {
         ...rawCandDnd,
         statModifiers: [...cleanedMods, ...targetStatusMods]
       });
+      const alignmentTags =
+        dndData.alignment !== undefined ? (action.grantedTagsByAlignment?.[dndData.alignment] ?? []) : [];
+      const resolvedGrantedTags = Array.from(new Set([...(action.grantedTags ?? []), ...alignmentTags]));
       nextState = applyStatusEffect(nextState, candId, action.statusId, effectiveDuration, actorId, undefined, {
         displayName: label,
         sourcePath,
         replaceExisting: true,
         polarity: 'buff',
+        ...(resolvedGrantedTags.length > 0 ? { grantedTags: resolvedGrantedTags } : {}),
         ...(saveReplacementRoll !== undefined ? { saveReplacementRoll } : {}),
         ...(action.saveReplacementEffectTagsAny !== undefined
           ? { saveReplacementEffectTagsAny: action.saveReplacementEffectTagsAny }

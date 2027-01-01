@@ -1,0 +1,89 @@
+{
+  "lightning_gauntlets": {
+    "id": "lightning_gauntlets",
+    "name": "Lightning Gauntlets",
+    "sourceOrigin": "non_srd",
+    "classLists": ["incarnate", "soulborn"],
+    "chakras": ["hands"],
+    "alignmentDescriptors": [],
+    "description": "As a standard action, make a melee touch attack dealing 1d6 electricity damage (+1d6 per invested essentia). Bound to the Hands chakra, discharges crackling electricity through melee weapon strikes (Magic of Incarnum p. 76).",
+    "shapedBundle": {
+      "bundleId": "soulmeld_lightning_gauntlets",
+      "name": "Lightning Gauntlets",
+      "category": "su",
+      "description": "Grants Lightning Touch melee electricity touch attack.",
+      "modifiers": []
+    },
+    "grantedAbilities": [
+      {
+        "abilityId": "lightning_gauntlets_touch",
+        "name": "Lightning Touch",
+        "abilityType": "su",
+        "actionCost": "standard",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "description": "Melee touch attack dealing 1d6 electricity damage.",
+        "spellEffectUnits": [
+          {
+            "unitId": "lightning_touch_dmg",
+            "type": "damage",
+            "targetRole": "primary_target",
+            "dice": "1d6",
+            "damageType": "electricity"
+          }
+        ]
+      },
+      {
+        "abilityId": "lightning_gauntlets_strike",
+        "name": "Lightning Arc Discharge",
+        "abilityType": "su",
+        "actionCost": "swift",
+        "rangeFt": 5,
+        "targetScope": "enemy",
+        "duration": "instantaneous",
+        "saveType": "none",
+        "saveEffect": "none",
+        "allowsSpellResistance": false,
+        "requiresBoundChakra": "hands",
+        "description": "Discharge 2d6 electricity damage into an adjacent foe (Hands bind).",
+        "spellEffectUnits": [
+          {
+            "unitId": "lightning_strike_dmg",
+            "type": "damage",
+            "targetRole": "primary_target",
+            "dice": "2d6",
+            "damageType": "electricity"
+          }
+        ]
+      }
+    ],
+    "boundEffectsByChakra": {
+      "hands": {
+        "description": "Charges melee strikes with +2 electricity damage (+2 per invested essentia) and unlocks Lightning Arc Discharge.",
+        "modifiers": [
+          {
+            "id": "lightning_gauntlets_hands_dmg",
+            "target": "damage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "allocated_points",
+              "poolId": "essentia",
+              "receptacleId": "lightning_gauntlets",
+              "multiplier": 2,
+              "flatOffset": 2
+            },
+            "type": "untyped",
+            "effectTags": ["electricity"],
+            "condition": {
+              "effectTagsAny": ["melee", "attack:melee"]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

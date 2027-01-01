@@ -1,0 +1,413 @@
+{
+  "necrocarnate": {
+    "id": "necrocarnate",
+    "name": "Necrocarnate",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 6,
+    "skillPointsPerLevel": 2,
+    "grantsLiteracy": true,
+    "allowedAlignments": [
+      "LE",
+      "NE",
+      "CE"
+    ],
+    "classSkills": [
+      "bluff",
+      "concentration",
+      "craft",
+      "intimidate",
+      "knowledge_arcana",
+      "knowledge_planes",
+      "knowledge_religion",
+      "profession",
+      "spellcraft"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "LE",
+            "NE",
+            "CE"
+          ]
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_arcana",
+          "minRanks": 5
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_religion",
+          "minRanks": 5
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "min_class_level",
+              "classId": "incarnate",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 1
+            },
+            {
+              "type": "min_class_level",
+              "classId": "soulborn",
+              "minLevel": 4
+            }
+          ]
+        }
+      ]
+    },
+    "featureDetails": {
+      "nc_incarnum_advancement": {
+        "id": "nc_incarnum_advancement",
+        "name": "Meldshaping Advancement (Incarnum)",
+        "category": "caster_advancement",
+        "description": "Advances an existing meldshaping class (soulmelds, essentia, chakra binds, meldshaper level) at Necrocarnate levels 2-10 (Magic of Incarnum p. 121)."
+      },
+      "nc_harvest_soul": {
+        "id": "nc_harvest_soul",
+        "name": "Harvest Soul (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Draw lingering soul energy from recently slain creatures to temporarily expand your essentia capacity for 24 hours (Magic of Incarnum p. 121).",
+        "grantedTags": [
+          "feature:harvest_soul"
+        ],
+        "resourcePool": {
+          "poolId": "harvest_soul",
+          "maxBase": 3,
+          "refreshCycle": "rest_8h",
+          "actionCost": "full_round",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "harvest_soul_active",
+            "durationRounds": 100,
+            "modifiers": [
+              {
+                "id": "nc_harvest_capacity",
+                "target": "essentia_capacity",
+                "value": 1,
+                "type": "untyped"
+              }
+            ]
+          }
+        }
+      },
+      "nc_necrocarnum_touch": {
+        "id": "nc_necrocarnum_touch",
+        "name": "Necrocarnum Touch (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Channel dark necrocarnum through a melee touch attack to sicken living creatures and empower evil soulmelds (Magic of Incarnum p. 122).",
+        "grantedTags": [
+          "feature:necrocarnum_touch"
+        ],
+        "resourcePool": {
+          "poolId": "necrocarnum_touch",
+          "maxBase": 1,
+          "unlimitedUses": true,
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "status_buff",
+            "statusId": "necrocarnum_touch_ready",
+            "durationRounds": 1,
+            "modifiers": [
+              {
+                "id": "nc_touch_atk",
+                "target": "attack",
+                "value": 2,
+                "type": "profane"
+              }
+            ]
+          }
+        }
+      },
+      "nc_essentia_trap": {
+        "id": "nc_essentia_trap",
+        "name": "Essentia Trap (Su)",
+        "category": "su",
+        "description": "Drain essentia from nearby meldshapers or empower your own necrocarnum receptacles when foes fall (Magic of Incarnum p. 122).",
+        "grantedTags": [
+          "feature:essentia_trap"
+        ]
+      },
+      "nc_necrocarnum_zombie": {
+        "id": "nc_necrocarnum_zombie",
+        "name": "Necrocarnum Zombie (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "Animate a nearby corpse into a necrocarnum zombie under your command without material components (Magic of Incarnum p. 122).",
+        "resourcePool": {
+          "poolId": "necrocarnum_zombie",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "animate_corpse_zone",
+            "rangeFt": 30,
+            "levelSourceId": "necrocarnate",
+            "maxHdMultiplier": 2,
+            "recentTemplateId": "zombie",
+            "agedTemplateId": "zombie",
+            "controlPoolKey": "commanded_undead",
+            "durationRounds": 100
+          }
+        }
+      },
+      "nc_necrocarnum_aura": {
+        "id": "nc_necrocarnum_aura",
+        "name": "Necrocarnum Aura (Su)",
+        "category": "su",
+        "description": "Project a 10-ft aura of desecrated soul-energy imposing a -2 profane penalty on enemies' saving throws (Magic of Incarnum p. 123).",
+        "passiveAura": {
+          "auraId": "nc_necrocarnum_aura",
+          "radiusFt": 10,
+          "includeSelf": false,
+          "recipientScope": "enemies",
+          "modifiers": [
+            {
+              "id": "nc_aura_save_pen",
+              "target": "saves",
+              "value": -2,
+              "type": "profane"
+            }
+          ],
+          "grantedTags": []
+        }
+      },
+      "nc_undead_meldshaper": {
+        "id": "nc_undead_meldshaper",
+        "name": "Undead Meldshaper (Ex)",
+        "category": "ex",
+        "description": "Fortify your will against necromancy and undead manipulation (+2 profane bonus on Will saves; Magic of Incarnum p. 123).",
+        "modifiers": [
+          {
+            "id": "nc_undead_meldshaper_will",
+            "target": "will",
+            "value": 2,
+            "type": "profane"
+          }
+        ],
+        "grantedTags": [
+          "feature:undead_meldshaper"
+        ]
+      },
+      "nc_necrocarnum_shroud": {
+        "id": "nc_necrocarnum_shroud",
+        "name": "Necrocarnum Shroud (Su)",
+        "category": "su",
+        "description": "Gain immunity to negative energy damage, energy drain, and death effects (Magic of Incarnum p. 123).",
+        "grantedTags": [
+          "immune:negative",
+          "immune:energy_drain",
+          "immune:death_effects"
+        ]
+      },
+      "nc_soul_chill": {
+        "id": "nc_soul_chill",
+        "name": "Soul Chill (Su)",
+        "category": "su",
+        "usageMode": "activated",
+        "description": "1/day, unleash a 30-ft burst of negative necrocarnum dealing 1d6 damage per class level (Fort half; Magic of Incarnum p. 123).",
+        "resourcePool": {
+          "poolId": "soul_chill",
+          "maxBase": 1,
+          "refreshCycle": "rest_8h",
+          "actionCost": "standard",
+          "poolAction": {
+            "kind": "aoe_damage_burst",
+            "rangeFt": 30,
+            "damageDiePerLevel": "d6",
+            "levelSource": "class_level",
+            "levelSourceId": "necrocarnate",
+            "damageType": "negative",
+            "saveType": "fort",
+            "saveDcFormula": "10_plus_level_plus_ability",
+            "saveAbility": "con",
+            "saveHalfDamage": true
+          }
+        }
+      },
+      "nc_expanded_capacity": {
+        "id": "nc_expanded_capacity",
+        "name": "Expanded Necrocarnum Capacity (Ex)",
+        "category": "ex",
+        "description": "Increase your essentia capacity by +1 for soulmelds and incarnum receptacles (Magic of Incarnum p. 124).",
+        "modifiers": [
+          {
+            "id": "nc_expanded_cap_mod",
+            "target": "essentia_capacity",
+            "value": 1,
+            "type": "untyped"
+          }
+        ]
+      },
+      "nc_necrocarnum_apotheosis": {
+        "id": "nc_necrocarnum_apotheosis",
+        "name": "Necrocarnum Apotheosis (Su)",
+        "category": "su",
+        "description": "Gain DR 5/good and immunity to ability drain as your body becomes infused with bound soul essence (Magic of Incarnum p. 124).",
+        "damageReduction": {
+          "amount": 5,
+          "bypassTags": [
+            "good"
+          ]
+        },
+        "grantedTags": [
+          "feature:necrocarnum_apotheosis",
+          "immune:ability_drain"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 0,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 2,
+        "features": [
+          "nc_harvest_soul"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 1,
+        "fortSave": 0,
+        "refSave": 0,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_necrocarnum_touch"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 1,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_essentia_trap"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_necrocarnum_zombie"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 2,
+        "fortSave": 1,
+        "refSave": 1,
+        "willSave": 4,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_necrocarnum_aura"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_undead_meldshaper"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 3,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 5,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_necrocarnum_shroud"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 4,
+        "fortSave": 2,
+        "refSave": 2,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_soul_chill"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 4,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 6,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_expanded_capacity"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 5,
+        "fortSave": 3,
+        "refSave": 3,
+        "willSave": 7,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "nc_incarnum_advancement",
+          "nc_necrocarnum_apotheosis"
+        ]
+      }
+    ]
+  }
+}

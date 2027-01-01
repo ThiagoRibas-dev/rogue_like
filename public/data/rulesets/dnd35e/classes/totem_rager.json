@@ -1,0 +1,382 @@
+{
+  "totem_rager": {
+    "id": "totem_rager",
+    "name": "Totem Rager",
+    "sourceOrigin": "non_srd",
+    "isPrestige": true,
+    "maxLevel": 10,
+    "hitDieSides": 10,
+    "skillPointsPerLevel": 4,
+    "grantsLiteracy": false,
+    "allowedAlignments": [
+      "NG",
+      "CG",
+      "N",
+      "CN",
+      "NE",
+      "CE"
+    ],
+    "classSkills": [
+      "climb",
+      "concentration",
+      "craft",
+      "handle_animal",
+      "intimidate",
+      "jump",
+      "knowledge_nature",
+      "listen",
+      "ride",
+      "spot",
+      "survival",
+      "swim"
+    ],
+    "castingMode": "none",
+    "castingTradition": "none",
+    "prerequisites": {
+      "type": "and",
+      "children": [
+        {
+          "type": "alignment_in",
+          "allowedAlignments": [
+            "NG",
+            "CG",
+            "N",
+            "CN",
+            "NE",
+            "CE"
+          ]
+        },
+        {
+          "type": "min_bab",
+          "minBab": 5
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "knowledge_nature",
+          "minRanks": 4
+        },
+        {
+          "type": "min_skill_ranks",
+          "skillId": "survival",
+          "minRanks": 4
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "has_tag",
+              "tag": "feature:rage_1"
+            },
+            {
+              "type": "has_tag",
+              "tag": "feature:whirling_frenzy"
+            },
+            {
+              "type": "min_class_level",
+              "classId": "barbarian",
+              "minLevel": 1
+            }
+          ]
+        },
+        {
+          "type": "or",
+          "children": [
+            {
+              "type": "has_tag",
+              "tag": "feature:totem_chakra_bind"
+            },
+            {
+              "type": "min_class_level",
+              "classId": "totemist",
+              "minLevel": 2
+            }
+          ]
+        }
+      ]
+    },
+    "featureDetails": {
+      "tr_incarnum_advancement": {
+        "id": "tr_incarnum_advancement",
+        "name": "Meldshaping Advancement (Incarnum)",
+        "category": "caster_advancement",
+        "description": "Advances an existing meldshaping class (soulmelds, essentia, chakra binds, meldshaper level) at Totem Rager levels 2-4 and 6-10 (8/10, Magic of Incarnum p. 140)."
+      },
+      "tr_totem_rage": {
+        "id": "tr_totem_rage",
+        "name": "Totem Rage (Ex)",
+        "category": "ex",
+        "description": "Totem Rager levels stack with Barbarian levels for daily Rage uses (+1/day at 1st, 4th, 7th, and 10th; Magic of Incarnum p. 140).",
+        "modifiers": [
+          {
+            "id": "tr_totem_rage_uses",
+            "target": "rage",
+            "value": 0,
+            "valueFormula": {
+              "kind": "level_matrix",
+              "source": "class_level",
+              "sourceId": "totem_rager",
+              "valuesByLevel": {
+                "1": 1,
+                "2": 1,
+                "3": 1,
+                "4": 2,
+                "5": 2,
+                "6": 2,
+                "7": 3,
+                "8": 3,
+                "9": 3,
+                "10": 4
+              }
+            },
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:totem_rage"
+        ]
+      },
+      "tr_wild_empathy": {
+        "id": "tr_wild_empathy",
+        "name": "Wild Empathy (Ex)",
+        "category": "ex",
+        "description": "Totem Rager levels stack with Totemist, Druid, or Ranger levels for Wild Empathy (Magic of Incarnum p. 140).",
+        "scalingPoolContribution": {
+          "poolId": "wild_empathy_effective_level",
+          "multiplier": 1,
+          "offset": 0,
+          "minClassLevel": 1
+        },
+        "grantedTags": [
+          "capability:wild_empathy"
+        ]
+      },
+      "tr_incarnum_rage": {
+        "id": "tr_incarnum_rage",
+        "name": "Incarnum Rage (Su)",
+        "category": "su",
+        "description": "While raging, your essentia capacity increases by +1 for soulmelds bound to your Totem chakra (Magic of Incarnum p. 141).",
+        "activationCondition": {
+          "selfTagsAll": [
+            "status:rage_active"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "tr_incarnum_rage_cap",
+            "target": "essentia_capacity",
+            "value": 1,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "feature:incarnum_rage"
+        ]
+      },
+      "tr_raging_meldshaper": {
+        "id": "tr_raging_meldshaper",
+        "name": "Raging Meldshaper (Ex)",
+        "category": "ex",
+        "description": "You can freely reallocate essentia even while raging and gain +2 morale bonus on Will saves during Rage (Magic of Incarnum p. 141).",
+        "activationCondition": {
+          "selfTagsAll": [
+            "status:rage_active"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "tr_raging_meldshaper_will",
+            "target": "will",
+            "value": 2,
+            "type": "morale"
+          }
+        ],
+        "grantedTags": [
+          "feature:raging_meldshaper"
+        ]
+      },
+      "tr_greater_totem_rage": {
+        "id": "tr_greater_totem_rage",
+        "name": "Greater Totem Rage (Ex)",
+        "category": "ex",
+        "description": "While raging, gain an additional +2 bonus to Strength and Constitution (Magic of Incarnum p. 141).",
+        "activationCondition": {
+          "selfTagsAll": [
+            "status:rage_active"
+          ]
+        },
+        "modifiers": [
+          {
+            "id": "tr_greater_rage_str",
+            "target": "str",
+            "value": 2,
+            "type": "untyped"
+          },
+          {
+            "id": "tr_greater_rage_con",
+            "target": "con",
+            "value": 2,
+            "type": "untyped"
+          }
+        ],
+        "grantedTags": [
+          "trait:greater_rage"
+        ]
+      },
+      "tr_tireless_totem_rage": {
+        "id": "tr_tireless_totem_rage",
+        "name": "Tireless Totem Rage (Ex)",
+        "category": "ex",
+        "description": "No longer become fatigued at the end of a rage, and gain DR 3/- while raging (Magic of Incarnum p. 142).",
+        "modifiers": [
+          {
+            "id": "tr_tireless_dr",
+            "target": "dr_amount",
+            "value": 3,
+            "type": "untyped",
+            "condition": {
+              "selfTagsAll": [
+                "status:rage_active"
+              ]
+            }
+          }
+        ],
+        "grantedTags": [
+          "trait:tireless_rage"
+        ]
+      }
+    },
+    "progression": [
+      {
+        "level": 1,
+        "bab": 1,
+        "fortSave": 2,
+        "refSave": 0,
+        "willSave": 0,
+        "features": [
+          "tr_totem_rage",
+          "tr_wild_empathy"
+        ]
+      },
+      {
+        "level": 2,
+        "bab": 2,
+        "fortSave": 3,
+        "refSave": 0,
+        "willSave": 0,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "tr_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 3,
+        "bab": 3,
+        "fortSave": 3,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "tr_incarnum_advancement",
+          "tr_incarnum_rage"
+        ]
+      },
+      {
+        "level": 4,
+        "bab": 4,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "tr_incarnum_advancement",
+          "tr_totem_rage"
+        ]
+      },
+      {
+        "level": 5,
+        "bab": 5,
+        "fortSave": 4,
+        "refSave": 1,
+        "willSave": 1,
+        "features": [
+          "tr_raging_meldshaper"
+        ]
+      },
+      {
+        "level": 6,
+        "bab": 6,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "tr_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 7,
+        "bab": 7,
+        "fortSave": 5,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "tr_incarnum_advancement",
+          "tr_totem_rage"
+        ]
+      },
+      {
+        "level": 8,
+        "bab": 8,
+        "fortSave": 6,
+        "refSave": 2,
+        "willSave": 2,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "tr_incarnum_advancement",
+          "tr_greater_totem_rage"
+        ]
+      },
+      {
+        "level": 9,
+        "bab": 9,
+        "fortSave": 6,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "tr_incarnum_advancement"
+        ]
+      },
+      {
+        "level": 10,
+        "bab": 10,
+        "fortSave": 7,
+        "refSave": 3,
+        "willSave": 3,
+        "advancesSubsystems": [
+          "incarnum"
+        ],
+        "features": [
+          "tr_incarnum_advancement",
+          "tr_totem_rage",
+          "tr_tireless_totem_rage"
+        ]
+      }
+    ]
+  }
+}
